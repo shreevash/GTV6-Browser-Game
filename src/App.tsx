@@ -15,6 +15,7 @@ import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearV
 import { completeMission, loadGameSave, saveWorldSnapshot, writeGameSave, type SavedLocation, type SaveMode } from "./game/save";
 import { createTrafficFleet, resolveTrafficVehicleContact, stepTraffic, type TrafficActor, type TrafficVehicle } from "./game/traffic";
 import { createGraphicsPreset, loadGraphicsSettings, saveGraphicsSettings, type GraphicsSettings } from "./game/graphics";
+import { getActiveMission, getMissionById, getMissionIndex, getMissionProgress, isMissionReached, MISSIONS, type MissionDefinition } from "./game/missions";
 
 type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake" | "sprint";
 type GameMode = "driving" | "onFoot";
@@ -168,7 +169,33 @@ function Tree({ x, z, scale = 1 }: { x: number; z: number; scale?: number }) {
   );
 }
 
-function CityWorld() {
+function MissionMarker({ target }: { target: { x: number; z: number } }) {
+  const marker = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (!marker.current) return;
+    marker.current.position.y = 0.15 + Math.sin(clock.elapsedTime * 2.2) * 0.16;
+    marker.current.rotation.y = clock.elapsedTime * 0.55;
+  });
+  return (
+    <group ref={marker} position={[target.x, 0.15, target.z]}>
+      <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[2.5, 3.1, 32]} />
+        <meshBasicMaterial color="#f2c87b" side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 1.35, 0]}>
+        <cylinderGeometry args={[0.075, 0.075, 2.5, 8]} />
+        <meshStandardMaterial color="#e8c77a" emissive="#e8a93b" emissiveIntensity={0.8} />
+      </mesh>
+      <mesh position={[0, 2.75, 0]}>
+        <octahedronGeometry args={[0.42, 0]} />
+        <meshStandardMaterial color="#ffe0a0" emissive="#e8b65b" emissiveIntensity={0.9} />
+      </mesh>
+      <pointLight position={[0, 2.8, 0]} color="#f4cc82" intensity={0.85} distance={8} />
+    </group>
+  );
+}
+
+function CityWorld({ missionTarget }: { missionTarget: MissionDefinition | null }) {
   const buildings = useMemo(() => {
     const rows = [-42, -27, -12, 10, 26, 42];
     const palette = ["#c8b7a0", "#aeb9bd", "#d5c5ad", "#8f9da2", "#c0a58d", "#9eabb1"];
@@ -304,6 +331,7 @@ function CityWorld() {
         <cylinderGeometry args={[0.25, 0.25, 2.8, 10]} />
         <meshStandardMaterial color="#d8b46d" emissive="#c58b35" emissiveIntensity={0.3} />
       </mesh>
+      {missionTarget && <MissionMarker target={missionTarget.target} />}
       <pointLight position={[50, 3, 76]} color="#f2c87b" intensity={3} distance={18} />
 
     </group>
@@ -483,7 +511,7 @@ function TrafficSystem({ actorPositionRef, trafficRef }: { actorPositionRef: Mut
 }
 
 function DrivingScene({
-  inputRef, interactionRef, cameraYawRef, onTelemetry, onMissionComplete, onGameStatus, onSaveSnapshot, initialVehicle, initialPlayer, initialMode, paused
+  inputRef, interactionRef, cameraYawRef, onTelemetry, onMissionComplete, onGameStatus, onSaveSnapshot, initialVehicle, initialPlayer, initialMode, missionTarget, paused
 }: {
   inputRef: MutableRefObject<InputMap>;
   interactionRef: MutableRefObject<boolean>;
@@ -495,6 +523,7 @@ function DrivingScene({
   initialVehicle: SavedLocation;
   initialPlayer: SavedLocation;
   initialMode: GameMode;
+  missionTarget: MissionDefinition | null;
   paused: boolean;
 }) {
   const vehicle = useRef<THREE.Group>(null);
@@ -515,7 +544,7 @@ function DrivingScene({
     cameraInitialized.current = true;
   }
   const frameCounter = useRef(0);
-  const completed = useRef(false);
+  const lastCompletedMission = useRef<string | null>(null);
   let nearVehicle = false;
 
   useFrame(({ camera }, delta) => {
@@ -602,16 +631,18 @@ function DrivingScene({
     const activeX = mode.current === "driving" ? state.current.x : player.current.x;
     const activeZ = mode.current === "driving" ? state.current.z : player.current.z;
     actorPositionRef.current = { x: activeX, z: activeZ, onFoot: mode.current === "onFoot" };
-    if (!completed.current && Math.hypot(activeX - 50, activeZ - 76) < 8) {
-      completed.current = true;
-      onMissionComplete();
+    if (missionTarget && lastCompletedMission.current !== missionTarget.id &&
+      isMissionReached({ x: activeX, z: activeZ }, missionTarget)) {
+      lastCompletedMission.current = missionTarget.id;
+      onMissionComplete(missionTarget.id);
+      onSaveSnapshot({ ...state.current }, { ...player.current }, mode.current);
     }
     frameCounter.current += 1;
     if (frameCounter.current % 300 === 0) {
       onSaveSnapshot({ ...state.current }, { ...player.current }, mode.current);
     }
     if (frameCounter.current % 8 === 0) {
-      onTelemetry({ ...state.current });
+      onTelemetry({ ...state.current, x: activeX, z: activeZ });
       onGameStatus(mode.current, nearVehicle);
     }
   });
@@ -694,7 +725,8 @@ export default function App() {
   const inputRef = useRef<InputMap>(emptyInput());
   const [telemetry, setTelemetry] = useState<DriveState>(createDriveState());
   const [saveData, setSaveData] = useState(() => loadGameSave());
-  const missionComplete = saveData.completedMissions.includes("first-drive");
+  const activeMission = getActiveMission(saveData.completedMissions);
+  const missionIndex = activeMission ? getMissionIndex(activeMission.id) + 1 : MISSIONS.length;
   const [paused, setPaused] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showGraphics, setShowGraphics] = useState(false);
@@ -759,8 +791,10 @@ export default function App() {
   const saveSnapshotUpdate = useCallback((vehicle: DriveState, player: PlayerState, mode: SaveMode) => {
     setSaveData((current) => saveWorldSnapshot(current, vehicle, player, mode));
   }, []);
-  const missionUpdate = useCallback(() => {
-    setSaveData((current) => completeMission(current, "first-drive", 250));
+  const missionUpdate = useCallback((missionId: string) => {
+    const mission = getMissionById(missionId);
+    if (!mission) return;
+    setSaveData((current) => completeMission(current, mission.id, mission.reward));
   }, []);
   const gameStatusUpdate = useCallback((mode: GameMode, closeToVehicle: boolean) => {
     setGameMode(mode);
@@ -804,8 +838,8 @@ export default function App() {
           shadow-camera-bottom={-100}
         />
         <Suspense fallback={null}>
-          <CityWorld />
-          <DrivingScene inputRef={inputRef} interactionRef={interactionRef} cameraYawRef={cameraYawRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} onGameStatus={gameStatusUpdate} onSaveSnapshot={saveSnapshotUpdate} initialVehicle={saveData.vehicle} initialPlayer={saveData.player} initialMode={saveData.mode} paused={paused} />
+          <CityWorld missionTarget={activeMission} />
+          <DrivingScene inputRef={inputRef} interactionRef={interactionRef} cameraYawRef={cameraYawRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} onGameStatus={gameStatusUpdate} onSaveSnapshot={saveSnapshotUpdate} initialVehicle={saveData.vehicle} initialPlayer={saveData.player} initialMode={saveData.mode} missionTarget={activeMission} paused={paused} />
         </Suspense>
       </Canvas>
 
@@ -821,10 +855,11 @@ export default function App() {
       </header>
 
       <section className="mission-card">
-        <div className="mission-kicker">FIRST DRIVE <span>01 / 05</span></div>
-        <strong>{missionComplete ? "Pier reached" : "A new horizon"}</strong>
-        <p>{missionComplete ? "You made it to Sunline Pier. 250 credits have been added to your wallet." : "Take a relaxed drive to the Sunline Pier and discover the coast."}</p>
-        <div className="mission-progress"><i style={{ width: missionComplete ? "100%" : `${Math.min(96, Math.max(0, (Math.hypot(telemetry.x, telemetry.z) / 90) * 100))}%` }} /></div>
+        <div className="mission-kicker">{activeMission ? "CITY ACTIVITY" : "CITY EXPLORER"} <span>{String(missionIndex).padStart(2, "0")} / {String(MISSIONS.length).padStart(2, "0")}</span></div>
+        <strong>{activeMission ? activeMission.title : "Aurelia Bay discovered"}</strong>
+        <p>{activeMission ? activeMission.description : "You completed every available city activity in this slice."}</p>
+        <div className="mission-progress"><i style={{ width: `${activeMission ? getMissionProgress({ x: telemetry.x, z: telemetry.z }, activeMission) : 100}%` }} /></div>
+        {activeMission && <small className="mission-distance">{Math.round(Math.hypot(activeMission.target.x - telemetry.x, activeMission.target.z - telemetry.z))} m TO DESTINATION · REWARD ¢{activeMission.reward}</small>}
       </section>
 
       <section className={gameMode === "driving" ? "vehicle-hud" : "vehicle-hud is-hidden"}>

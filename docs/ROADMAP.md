@@ -44,7 +44,8 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [ ] Day/night, weather and ambient audio
 
 ## M5 — Missions and progression
-- [ ] Data-driven delivery and passenger missions
+- [x] Data-driven five-activity destination chain with reward and progress marker
+- [ ] Delivery route variations, passenger missions and mission-specific interactions
 - [ ] Five-chapter original story
 - [ ] Credits, collectibles, vehicle unlocks and home-base upgrades
 - [ ] Map, objective tracking and save/load
