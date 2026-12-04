@@ -402,7 +402,11 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {\n    if (paused) inputRef.current = emptyInput();\n  }, [paused]);\n\n  const telemetryUpdate = useCallback((next: DriveState) => setTelemetry(next), []);
+  useEffect(() => {
+    if (paused) inputRef.current = emptyInput();
+  }, [paused]);
+
+  const telemetryUpdate = useCallback((next: DriveState) => setTelemetry(next), []);
   const missionUpdate = useCallback(() => setMissionComplete(true), []);
 
   const speedKmh = Math.round(Math.abs(telemetry.speed) * 3.6);
