@@ -27,6 +27,7 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [ ] Final licensed realistic character model and production animation rig
 - [x] Versioned local save for credits and completed first-drive mission
 - [x] Persist vehicle/player world position and whether the last session ended driving or on foot
+- [x] Checkpoint the latest active position on browser pagehide and when the tab becomes hidden
 - [ ] Persist garage contents, owned vehicles and unlock progression
 
 ## M3 — Vehicle and world foundation
