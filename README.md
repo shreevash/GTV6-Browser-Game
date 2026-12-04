@@ -37,6 +37,7 @@ The initial foundation includes:
 - Versioned local browser save for credits and completed first-drive mission; the first-drive objective awards 250 in-game credits once.
 - Four ambient boulevard traffic vehicles with two-way lane flow, simple same-lane following, proximity slowdowns around the player and low-speed stop response when cars physically overlap.
 - A five-activity data-driven city objective chain with destination beacons, distance progress and one-time credit rewards.
+- A compact live minimap with your heading, city roads/waterfront and next-objective marker.
 - Production vendor chunking uses Vite/Rolldown code-splitting groups. A lightweight start screen delays loading the 3D game module until the player enters Aurelia Bay.
 - PC and Phone graphics presets plus manual render-scale, dynamic-shadow and shadow-resolution controls are available and saved locally.
 

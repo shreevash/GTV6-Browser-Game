@@ -45,6 +45,7 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 
 ## M5 — Missions and progression
 - [x] Data-driven five-activity destination chain with reward and progress marker
+- [x] Live minimap with player heading and objective marker
 - [ ] Delivery route variations, passenger missions and mission-specific interactions
 - [ ] Five-chapter original story
 - [ ] Credits, collectibles, vehicle unlocks and home-base upgrades

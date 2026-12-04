@@ -16,6 +16,7 @@ import { completeMission, loadGameSave, saveWorldSnapshot, writeGameSave, type S
 import { createTrafficFleet, resolveTrafficVehicleContact, stepTraffic, type TrafficActor, type TrafficVehicle } from "./game/traffic";
 import { createGraphicsPreset, loadGraphicsSettings, saveGraphicsSettings, type GraphicsSettings } from "./game/graphics";
 import { getActiveMission, getMissionById, getMissionIndex, getMissionProgress, isMissionReached, MISSIONS, type MissionDefinition } from "./game/missions";
+import { headingToMapDegrees, projectWorldPoint } from "./game/minimap";
 
 type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake" | "sprint";
 type GameMode = "driving" | "onFoot";
@@ -510,6 +511,69 @@ function TrafficSystem({ actorPositionRef, trafficRef }: { actorPositionRef: Mut
   );
 }
 
+function MiniMap({
+  position, heading, target
+}: {
+  position: { x: number; z: number };
+  heading: number;
+  target: MissionDefinition | null;
+}) {
+  const playerPoint = projectWorldPoint(position);
+  const missionPoint = target ? projectWorldPoint(target.target) : null;
+  const headingDegrees = headingToMapDegrees(heading);
+  return (
+    <section className="mini-map-panel" aria-label="Aurelia Bay minimap">
+      <div className="mini-map-heading"><strong>MAP</strong><span>N ↑</span></div>
+      <svg className="mini-map-svg" viewBox="0 0 160 160" role="img" aria-label="Map showing your position and the next mission">
+        <defs>
+          <clipPath id="gtv6-minimap-clip"><circle cx="80" cy="80" r="77" /></clipPath>
+          <linearGradient id="gtv6-water" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#2d778d" />
+            <stop offset="1" stopColor="#17475b" />
+          </linearGradient>
+        </defs>
+        <circle cx="80" cy="80" r="79" fill="#10242f" stroke="rgba(255,255,255,.22)" strokeWidth="2" />
+        <g clipPath="url(#gtv6-minimap-clip)">
+          <rect width="160" height="160" fill="#28443e" />
+          <path d="M116 0 H160 V160 H116 Z" fill="url(#gtv6-water)" />
+          <path d="M112 0 L112 160" fill="none" stroke="#d2c3a0" strokeWidth="3" />
+          <path d="M87 0 V160" fill="none" stroke="#263038" strokeWidth="10" />
+          <path d="M87 0 V160" fill="none" stroke="#d8d0bb" strokeWidth=".8" strokeDasharray="5 7" />
+          {[48, 80, 112].map((y) => (
+            <g key={y}>
+              <path d={`M0 ${y} H116`} stroke="#263038" strokeWidth="8" fill="none" />
+              <path d={`M0 ${y} H116`} stroke="#d8d0bb" strokeWidth=".7" strokeDasharray="5 7" fill="none" />
+            </g>
+          ))}
+          <path d="M108 31 L126 31 L131 36" stroke="#d6c6a3" strokeWidth="5" fill="none" strokeLinecap="round" />
+          <path d="M108 31 L126 31" stroke="#29363d" strokeWidth="2" fill="none" />
+          {[
+            [35, 19, 19, 13], [56, 18, 19, 14], [23, 59, 22, 13], [51, 61, 22, 13],
+            [18, 91, 26, 13], [52, 91, 22, 13], [32, 125, 20, 12], [57, 124, 18, 13]
+          ].map(([x, y, w, h], index) => (
+            <rect key={index} x={x} y={y} width={w} height={h} rx="2" fill="#789086" opacity=".72" />
+          ))}
+          {missionPoint && (
+            <g transform={`translate(${missionPoint.x} ${missionPoint.y})`}>
+              <circle r="8" fill="#f0bd68" opacity=".2" />
+              <circle r="4.6" fill="#f0bd68" stroke="#fff1d2" strokeWidth="1.4" />
+              <path d="M0 -13 V-7" stroke="#ffe4ad" strokeWidth="2" strokeLinecap="round" />
+            </g>
+          )}
+          <g transform={`translate(${playerPoint.x} ${playerPoint.y}) rotate(${headingDegrees})`}>
+            <circle r="7" fill="#10242f" opacity=".8" />
+            <path d="M0 -8 L-5 6 L0 3 L5 6 Z" fill="#8ee2f2" stroke="#e4fbff" strokeWidth="1.1" />
+          </g>
+        </g>
+      </svg>
+      <div className="mini-map-legend">
+        <span><i className="map-dot player-dot" /> YOU</span>
+        {target && <span><i className="map-dot mission-dot" /> GOAL</span>}
+      </div>
+    </section>
+  );
+}
+
 function DrivingScene({
   inputRef, interactionRef, cameraYawRef, onTelemetry, onMissionComplete, onGameStatus, onSaveSnapshot, initialVehicle, initialPlayer, initialMode, missionTarget, paused
 }: {
@@ -643,7 +707,7 @@ function DrivingScene({
       onSaveSnapshot({ ...state.current }, { ...player.current }, mode.current);
     }
     if (frameCounter.current % 8 === 0) {
-      onTelemetry({ ...state.current, x: activeX, z: activeZ });
+      onTelemetry({ ...state.current, x: activeX, z: activeZ, heading: mode.current === "driving" ? state.current.heading : player.current.heading });
       onGameStatus(mode.current, nearVehicle);
     }
   });
@@ -854,6 +918,8 @@ export default function App() {
         <button className="icon-button settings-icon" onClick={() => setShowGraphics(true)} aria-label="Graphics settings">⚙</button>
         <button className="icon-button" onClick={() => setPaused((value) => !value)} aria-label="Pause game">Ⅱ</button>
       </header>
+
+      <MiniMap position={{ x: telemetry.x, z: telemetry.z }} heading={telemetry.heading} target={activeMission} />
 
       <section className="mission-card">
         <div className="mission-kicker">{activeMission ? "CITY ACTIVITY" : "CITY EXPLORER"} <span>{String(missionIndex).padStart(2, "0")} / {String(MISSIONS.length).padStart(2, "0")}</span></div>
