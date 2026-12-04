@@ -13,7 +13,7 @@ import {
 import { isWorldPositionWalkable, resolveWorldCollision } from "./game/world";
 import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearVehicle, stepPlayer, type PlayerState } from "./game/player";
 import { completeMission, loadGameSave, saveActiveLocation, saveWorldSnapshot, writeGameSave, type SavedLocation, type SaveMode } from "./game/save";
-import { createTrafficFleet, resolveTrafficVehicleContact, stepTraffic, type TrafficActor, type TrafficVehicle } from "./game/traffic";
+import { createTrafficFleet, getTrafficSignalPhase, resolveTrafficVehicleContact, stepTraffic, type TrafficActor, type TrafficVehicle } from "./game/traffic";
 import { createGraphicsPreset, loadGraphicsSettings, saveGraphicsSettings, type GraphicsSettings } from "./game/graphics";
 import { getActiveMission, getMissionById, getMissionIndex, getMissionProgress, isMissionReached, MISSIONS, type MissionDefinition } from "./game/missions";
 import { headingToMapDegrees, projectWorldPoint } from "./game/minimap";
@@ -530,11 +530,50 @@ function PlayerModel({ movingRef }: { movingRef: MutableRefObject<boolean> }) {
     </group>
   );
 }
+function TrafficSignal({ intersectionZ, direction }: { intersectionZ: number; direction: -1 | 1 }) {
+  const lamps = useRef<THREE.Mesh[]>([]);
+  useFrame(({ clock }) => {
+    const phase = getTrafficSignalPhase(clock.elapsedTime, direction);
+    const activeColor = phase === "green" ? "#42d77b" : phase === "amber" ? "#f0bd4e" : "#f05b50";
+    const colors = ["#f05b50", "#f0bd4e", "#42d77b"];
+    lamps.current.forEach((lamp, index) => {
+      const material = lamp.material as THREE.MeshStandardMaterial;
+      const active = colors[index] === activeColor;
+      material.color.set(active ? activeColor : "#242a2e");
+      material.emissive.set(active ? activeColor : "#080a0b");
+      material.emissiveIntensity = active ? 1.35 : 0.02;
+    });
+  });
+  return (
+    <group position={[direction > 0 ? -8.7 : 8.7, 0, intersectionZ]} rotation={[0, direction > 0 ? 0 : Math.PI, 0]}>
+      <mesh position={[0, 2.1, 0]}>
+        <cylinderGeometry args={[0.07, 0.09, 4.2, 8]} />
+        <meshStandardMaterial color="#465057" metalness={0.55} roughness={0.55} />
+      </mesh>
+      <mesh position={[0, 4.15, 0]}>
+        <boxGeometry args={[0.48, 1.02, 0.34]} />
+        <meshStandardMaterial color="#20272b" metalness={0.28} roughness={0.62} />
+      </mesh>
+      {[0, 1, 2].map((index) => (
+        <mesh key={index} ref={(node) => { if (node) lamps.current[index] = node; }}
+          position={[0, 4.48 - index * 0.32, 0.19]}>
+          <sphereGeometry args={[0.105, 10, 8]} />
+          <meshStandardMaterial color="#242a2e" emissive="#080a0b" emissiveIntensity={0.02} roughness={0.38} />
+        </mesh>
+      ))}
+      <mesh position={[0, 3.98, 0]}>
+        <boxGeometry args={[0.82, 0.12, 0.1]} />
+        <meshStandardMaterial color="#465057" metalness={0.45} roughness={0.55} />
+      </mesh>
+    </group>
+  );
+}
+
 function TrafficSystem({ actorPositionRef, trafficRef }: { actorPositionRef: MutableRefObject<TrafficActor>; trafficRef: MutableRefObject<TrafficVehicle[]> }) {
   const initialFleet = useMemo(() => trafficRef.current, []);
   const cars = useRef<THREE.Group[]>([]);
-  useFrame((_, delta) => {
-    trafficRef.current = stepTraffic(trafficRef.current, delta, actorPositionRef.current);
+  useFrame(({ clock }, delta) => {
+    trafficRef.current = stepTraffic(trafficRef.current, delta, actorPositionRef.current, clock.elapsedTime);
     trafficRef.current.forEach((vehicle, index) => {
       const group = cars.current[index];
       if (!group) return;
@@ -544,6 +583,10 @@ function TrafficSystem({ actorPositionRef, trafficRef }: { actorPositionRef: Mut
   });
   return (
     <group>
+      {[-52, 0, 52].flatMap((intersectionZ) => ([
+        <TrafficSignal key={`signal-${intersectionZ}-north`} intersectionZ={intersectionZ} direction={1} />,
+        <TrafficSignal key={`signal-${intersectionZ}-south`} intersectionZ={intersectionZ} direction={-1} />
+      ]))}
       {initialFleet.map((vehicle, index) => (
         <group key={vehicle.id} ref={(node) => { if (node) cars.current[index] = node; }}
           position={[vehicle.x, 0, vehicle.z]}>
