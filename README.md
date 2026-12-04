@@ -34,8 +34,9 @@ The initial foundation includes:
 - Basic vehicle collision against the current building footprints and a shoreline barrier with a pier access opening.
 - Unit tests for vehicle handling, car/building collision, shoreline access, on-foot movement, jumping and vehicle interaction, run by GitHub Actions.
 - On-foot exploration foundation: temporary procedural player blockout, walk/run/jump, building and shore collision, mobile movement pad, drag-to-look camera and parked-car enter/exit.
+- Versioned local browser save for credits and completed first-drive mission; the first-drive objective awards 250 in-game credits once.
 
-This is an early driving and on-foot exploration slice, not a claim that the full open world is complete. The current player is a temporary procedural blockout rather than final realistic character art or a finished animation rig. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
+This is an early driving and on-foot exploration slice, not a claim that the full open world is complete. The current player is a temporary procedural blockout rather than final realistic character art or a finished animation rig. Current local saves retain credits and completed mission IDs, not yet full vehicle/player world position or garage contents. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
 
 ## Run locally
 

@@ -12,6 +12,7 @@ import {
 } from "./game/drive";
 import { resolveWorldCollision } from "./game/world";
 import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearVehicle, stepPlayer, type PlayerState } from "./game/player";
+import { completeMission, loadGameSave, writeGameSave } from "./game/save";
 
 type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake" | "sprint";
 type GameMode = "driving" | "onFoot";
@@ -536,7 +537,8 @@ function LookPad({ onLook }: { onLook: (deltaX: number) => void }) {
 export default function App() {
   const inputRef = useRef<InputMap>(emptyInput());
   const [telemetry, setTelemetry] = useState<DriveState>(createDriveState());
-  const [missionComplete, setMissionComplete] = useState(false);
+  const [saveData, setSaveData] = useState(() => loadGameSave());
+  const missionComplete = saveData.completedMissions.includes("first-drive");
   const [paused, setPaused] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>("driving");
@@ -547,6 +549,8 @@ export default function App() {
   const setKey = useCallback((key: InputKey, value: boolean) => {
     inputRef.current[key] = value;
   }, []);
+
+  useEffect(() => { writeGameSave(saveData); }, [saveData]);
 
   useEffect(() => {
     const keyMap: Record<string, InputKey | undefined> = {
@@ -593,7 +597,9 @@ export default function App() {
   }, [paused]);
 
   const telemetryUpdate = useCallback((next: DriveState) => setTelemetry(next), []);
-  const missionUpdate = useCallback(() => setMissionComplete(true), []);
+  const missionUpdate = useCallback(() => {
+    setSaveData((current) => completeMission(current, "first-drive", 250));
+  }, []);
   const gameStatusUpdate = useCallback((mode: GameMode, closeToVehicle: boolean) => {
     setGameMode(mode);
     setNearVehicle(closeToVehicle);
@@ -647,13 +653,14 @@ export default function App() {
           <div><strong>GTV6</strong><small>AURELIA BAY</small></div>
         </div>
         <div className="district-pill"><span className="live-dot" /> {gameMode === "driving" ? "MERIDIAN CORE" : "ON FOOT · MERIDIAN CORE"}</div>
+        <div className="wallet-pill"><span>¢</span> {saveData.credits.toLocaleString("en-US")}</div>
         <button className="icon-button" onClick={() => setPaused((value) => !value)} aria-label="Pause game">Ⅱ</button>
       </header>
 
       <section className="mission-card">
         <div className="mission-kicker">FIRST DRIVE <span>01 / 05</span></div>
         <strong>{missionComplete ? "Pier reached" : "A new horizon"}</strong>
-        <p>{missionComplete ? "You made it to Sunline Pier. The coast is yours to explore." : "Take a relaxed drive to the Sunline Pier and discover the coast."}</p>
+        <p>{missionComplete ? "You made it to Sunline Pier. 250 credits have been added to your wallet." : "Take a relaxed drive to the Sunline Pier and discover the coast."}</p>
         <div className="mission-progress"><i style={{ width: missionComplete ? "100%" : `${Math.min(96, Math.max(0, (Math.hypot(telemetry.x, telemetry.z) / 90) * 100))}%` }} /></div>
       </section>
 

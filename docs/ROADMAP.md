@@ -24,7 +24,9 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [x] Independent on-foot touch movement pad and drag-to-look zone
 - [x] Enter/exit parked vehicle with safe-side placement and proximity check
 - [x] Temporary procedural player blockout with basic walk-cycle limb motion
-- [ ] Final licensed realistic character model, animation rig and persistent save data
+- [ ] Final licensed realistic character model and production animation rig
+- [x] Versioned local save for credits and completed first-drive mission
+- [ ] Persist full player/vehicle position, garage and unlock progression
 
 ## M3 — Vehicle and world foundation
 - [ ] Rapier collision integration and suspension approach
