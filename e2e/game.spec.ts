@@ -54,6 +54,14 @@ test("mobile layout shows the minimap and supports car exit and re-entry", async
   await interaction.click();
 
   await expect(page.locator(".foot-controls-layer")).toBeVisible();
+  const lookPad = page.locator(".look-pad");
+  await expect(lookPad).toBeVisible();
+  const lookBounds = await lookPad.boundingBox();
+  expect(lookBounds).not.toBeNull();
+  await page.mouse.move(lookBounds!.x + lookBounds!.width / 2, lookBounds!.y + lookBounds!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(lookBounds!.x + lookBounds!.width / 2 + 36, lookBounds!.y + lookBounds!.height / 2 - 22);
+  await page.mouse.up();
   await expect(interaction).toContainText("ENTER VEHICLE");
   await interaction.click();
   await expect(page.locator(".controls-layer")).toBeVisible();
