@@ -405,63 +405,131 @@ function PlayerModel({ movingRef }: { movingRef: MutableRefObject<boolean> }) {
   const rightArm = useRef<THREE.Group>(null);
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
+  const leftFoot = useRef<THREE.Group>(null);
+  const rightFoot = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const swing = movingRef.current ? Math.sin(clock.elapsedTime * 10) * 0.42 : 0;
     if (leftArm.current) leftArm.current.rotation.x = -swing;
     if (rightArm.current) rightArm.current.rotation.x = swing;
     if (leftLeg.current) leftLeg.current.rotation.x = swing;
     if (rightLeg.current) rightLeg.current.rotation.x = -swing;
+    if (leftFoot.current) leftFoot.current.rotation.x = Math.max(0, swing) * 0.35;
+    if (rightFoot.current) rightFoot.current.rotation.x = Math.max(0, -swing) * 0.35;
   });
   return (
     <group>
+      {/* Tailored jacket and layered shirt */}
       <mesh position={[0, 1.08, 0]} castShadow>
-        <boxGeometry args={[0.58, 0.72, 0.34]} />
-        <meshStandardMaterial color="#315b68" roughness={0.86} />
+        <capsuleGeometry args={[0.29, 0.43, 5, 10]} />
+        <meshStandardMaterial color="#263f50" roughness={0.82} />
       </mesh>
-      <mesh position={[0, 1.62, 0]} castShadow>
-        <sphereGeometry args={[0.23, 16, 12]} />
-        <meshStandardMaterial color="#c99573" roughness={0.9} />
+      <mesh position={[0, 1.19, 0.245]} castShadow>
+        <boxGeometry args={[0.2, 0.43, 0.035]} />
+        <meshStandardMaterial color="#d7c8aa" roughness={0.92} />
       </mesh>
-      <mesh position={[0, 1.86, 0]}>
-        <boxGeometry args={[0.44, 0.1, 0.42]} />
-        <meshStandardMaterial color="#263b45" roughness={0.9} />
+      <mesh position={[0, 1.39, 0.245]} rotation={[0.12, 0, 0]}>
+        <coneGeometry args={[0.105, 0.2, 4]} />
+        <meshStandardMaterial color="#d7c8aa" roughness={0.92} />
       </mesh>
-      <group ref={leftArm} position={[-0.38, 1.28, 0]}>
-        <mesh position={[0, -0.28, 0]} castShadow>
-          <cylinderGeometry args={[0.095, 0.11, 0.58, 8]} />
-          <meshStandardMaterial color="#315b68" roughness={0.9} />
+      <mesh position={[0, 0.83, 0]}>
+        <cylinderGeometry args={[0.285, 0.27, 0.12, 10]} />
+        <meshStandardMaterial color="#252b31" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.83, 0.015]}>
+        <boxGeometry args={[0.09, 0.1, 0.035]} />
+        <meshStandardMaterial color="#b58a4f" metalness={0.55} roughness={0.42} />
+      </mesh>
+
+      {/* Head, hair and simple readable facial features */}
+      <mesh position={[0, 1.64, 0.015]} castShadow>
+        <sphereGeometry args={[0.225, 18, 14]} />
+        <meshStandardMaterial color="#c99573" roughness={0.86} />
+      </mesh>
+      <mesh position={[0, 1.78, -0.035]} castShadow>
+        <sphereGeometry args={[0.225, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
+        <meshStandardMaterial color="#302a27" roughness={0.96} />
+      </mesh>
+      <mesh position={[0, 1.62, 0.222]} castShadow>
+        <sphereGeometry args={[0.045, 8, 8]} />
+        <meshStandardMaterial color="#b98565" roughness={0.9} />
+      </mesh>
+      {[-0.082, 0.082].map((x) => (
+        <mesh key={x} position={[x, 1.67, 0.207]}>
+          <sphereGeometry args={[0.018, 8, 6]} />
+          <meshBasicMaterial color="#24211f" />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.55, 0.205]}>
+        <boxGeometry args={[0.075, 0.012, 0.018]} />
+        <meshStandardMaterial color="#754c40" roughness={1} />
+      </mesh>
+
+      {/* Sleeves, cuffs and hands */}
+      <group ref={leftArm} position={[-0.34, 1.3, 0]}>
+        <mesh position={[0, -0.22, 0]} rotation={[0, 0, -0.12]} castShadow>
+          <capsuleGeometry args={[0.105, 0.36, 4, 8]} />
+          <meshStandardMaterial color="#263f50" roughness={0.86} />
+        </mesh>
+        <mesh position={[0, -0.43, 0.005]}>
+          <cylinderGeometry args={[0.085, 0.085, 0.075, 8]} />
+          <meshStandardMaterial color="#d7c8aa" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, -0.53, 0.012]} castShadow>
+          <sphereGeometry args={[0.085, 10, 8]} />
+          <meshStandardMaterial color="#c99573" roughness={0.9} />
         </mesh>
       </group>
-      <group ref={rightArm} position={[0.38, 1.28, 0]}>
-        <mesh position={[0, -0.28, 0]} castShadow>
-          <cylinderGeometry args={[0.095, 0.11, 0.58, 8]} />
-          <meshStandardMaterial color="#315b68" roughness={0.9} />
+      <group ref={rightArm} position={[0.34, 1.3, 0]}>
+        <mesh position={[0, -0.22, 0]} rotation={[0, 0, 0.12]} castShadow>
+          <capsuleGeometry args={[0.105, 0.36, 4, 8]} />
+          <meshStandardMaterial color="#263f50" roughness={0.86} />
+        </mesh>
+        <mesh position={[0, -0.43, 0.005]}>
+          <cylinderGeometry args={[0.085, 0.085, 0.075, 8]} />
+          <meshStandardMaterial color="#d7c8aa" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, -0.53, 0.012]} castShadow>
+          <sphereGeometry args={[0.085, 10, 8]} />
+          <meshStandardMaterial color="#c99573" roughness={0.9} />
         </mesh>
       </group>
-      <group ref={leftLeg} position={[-0.16, 0.72, 0]}>
+
+      {/* Trousers and shoes */}
+      <group ref={leftLeg} position={[-0.155, 0.72, 0]}>
         <mesh position={[0, -0.29, 0]} castShadow>
-          <cylinderGeometry args={[0.12, 0.13, 0.62, 8]} />
-          <meshStandardMaterial color="#303a45" roughness={0.95} />
+          <capsuleGeometry args={[0.125, 0.42, 4, 8]} />
+          <meshStandardMaterial color="#303a45" roughness={0.94} />
         </mesh>
-        <mesh position={[0, -0.61, 0.07]} castShadow>
-          <boxGeometry args={[0.22, 0.13, 0.34]} />
-          <meshStandardMaterial color="#20282e" roughness={0.9} />
-        </mesh>
+        <group ref={leftFoot} position={[0, -0.55, 0.04]}>
+          <mesh position={[0, -0.045, 0.055]} castShadow>
+            <boxGeometry args={[0.23, 0.13, 0.36]} />
+            <meshStandardMaterial color="#20272c" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, -0.105, 0.07]}>
+            <boxGeometry args={[0.23, 0.025, 0.29]} />
+            <meshStandardMaterial color="#a88a62" roughness={0.95} />
+          </mesh>
+        </group>
       </group>
-      <group ref={rightLeg} position={[0.16, 0.72, 0]}>
+      <group ref={rightLeg} position={[0.155, 0.72, 0]}>
         <mesh position={[0, -0.29, 0]} castShadow>
-          <cylinderGeometry args={[0.12, 0.13, 0.62, 8]} />
-          <meshStandardMaterial color="#303a45" roughness={0.95} />
+          <capsuleGeometry args={[0.125, 0.42, 4, 8]} />
+          <meshStandardMaterial color="#303a45" roughness={0.94} />
         </mesh>
-        <mesh position={[0, -0.61, 0.07]} castShadow>
-          <boxGeometry args={[0.22, 0.13, 0.34]} />
-          <meshStandardMaterial color="#20282e" roughness={0.9} />
-        </mesh>
+        <group ref={rightFoot} position={[0, -0.55, 0.04]}>
+          <mesh position={[0, -0.045, 0.055]} castShadow>
+            <boxGeometry args={[0.23, 0.13, 0.36]} />
+            <meshStandardMaterial color="#20272c" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, -0.105, 0.07]}>
+            <boxGeometry args={[0.23, 0.025, 0.29]} />
+            <meshStandardMaterial color="#a88a62" roughness={0.95} />
+          </mesh>
+        </group>
       </group>
     </group>
   );
 }
-
 function TrafficSystem({ actorPositionRef, trafficRef }: { actorPositionRef: MutableRefObject<TrafficActor>; trafficRef: MutableRefObject<TrafficVehicle[]> }) {
   const initialFleet = useMemo(() => trafficRef.current, []);
   const cars = useRef<THREE.Group[]>([]);
