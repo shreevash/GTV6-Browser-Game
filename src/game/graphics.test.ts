@@ -31,7 +31,7 @@ describe("graphics settings", () => {
   it("clamps unsafe render ratios and validates options", () => {
     const parsed = parseGraphicsSettings(JSON.stringify({
       preset: "custom", pixelRatio: 9, shadows: true, antialias: false, shadowResolution: 2048
-    }));
+    }), createGraphicsPreset("phone"));
     expect(parsed.pixelRatio).toBe(1.5);
     expect(parsed.shadowResolution).toBe(512);
   });
