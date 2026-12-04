@@ -16,7 +16,7 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [x] Desktop keyboard and touch steering/pedal HUD
 - [x] First-drive objective
 - [x] Unit tests for drive logic
-- [ ] Browser screenshot and interaction smoke tests
+- [x] Chromium Playwright smoke tests for boot, graphics, minimap and enter/exit flow
 - [ ] Tune handling against repeatable test route
 
 ## M2 — Player exploration
@@ -57,7 +57,7 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [x] Initial vendor bundle split to reduce single oversized engine chunk
 - [x] Lazy-load the 3D game after the lightweight boot screen
 - [x] PC and Phone graphics presets plus manual render-scale/shadow quality settings
-- [ ] Browser cross-engine tests and mobile emulation
+- [ ] Firefox/WebKit cross-engine tests and full mobile emulation coverage
 - [ ] Performance profiling and memory budget
 - [ ] Android real-device acceptance pass
 - [ ] Production deployment and release notes
