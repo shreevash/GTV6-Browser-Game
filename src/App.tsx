@@ -192,15 +192,19 @@ function CityWorld() {
         ))}
       </group>
 
-      <mesh position={[0, 0.05, 80]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[30, 0.012, 80]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[60, 10]} />
+        <meshStandardMaterial color="#343b40" roughness={0.96} />
+      </mesh>
+      <mesh position={[50, 0.05, 76]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[5.5, 7.2, 48]} />
         <meshBasicMaterial color="#e8c77a" side={THREE.DoubleSide} />
       </mesh>
-      <mesh position={[0, 0.2, 80]}>
+      <mesh position={[50, 0.2, 76]}>
         <cylinderGeometry args={[0.25, 0.25, 2.8, 10]} />
         <meshStandardMaterial color="#d8b46d" emissive="#c58b35" emissiveIntensity={0.3} />
       </mesh>
-      <pointLight position={[0, 3, 80]} color="#f2c87b" intensity={3} distance={18} />
+      <pointLight position={[50, 3, 76]} color="#f2c87b" intensity={3} distance={18} />
 
       <mesh position={[0, 0.08, 0]}>
         <boxGeometry args={[0.16, 0.03, 230]} />
@@ -316,7 +320,7 @@ function DrivingScene({
     camera.position.lerp(desiredCamera, 1 - Math.exp(-4.4 * Math.min(delta, 0.05)));
     camera.lookAt(target.clone().addScaledVector(forward, 3.2));
 
-    if (!completed.current && Math.hypot(state.current.x, state.current.z - 80) < 8) {
+    if (!completed.current && Math.hypot(state.current.x - 50, state.current.z - 76) < 8) {
       completed.current = true;
       onMissionComplete();
     }
@@ -459,7 +463,7 @@ export default function App() {
         <div className="mission-kicker">FIRST DRIVE <span>01 / 05</span></div>
         <strong>{missionComplete ? "Pier reached" : "A new horizon"}</strong>
         <p>{missionComplete ? "You made it to Sunline Pier. The coast is yours to explore." : "Take a relaxed drive to the Sunline Pier and discover the coast."}</p>
-        <div className="mission-progress"><i style={{ width: missionComplete ? "100%" : `${Math.min(96, Math.max(0, (telemetry.z / 80) * 100))}%` }} /></div>
+        <div className="mission-progress"><i style={{ width: missionComplete ? "100%" : `${Math.min(96, Math.max(0, (Math.hypot(telemetry.x, telemetry.z) / 90) * 100))}%` }} /></div>
       </section>
 
       <section className="vehicle-hud">
