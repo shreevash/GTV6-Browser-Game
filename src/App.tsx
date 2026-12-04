@@ -10,6 +10,7 @@ import {
   type DriveInput,
   type DriveState
 } from "./game/drive";
+import { resolveWorldCollision } from "./game/world";
 
 type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake";
 type InputMap = Record<InputKey, boolean>;
@@ -306,7 +307,11 @@ function DrivingScene({
       steer: (keys.steerRight ? 1 : 0) - (keys.steerLeft ? 1 : 0),
       handbrake: keys.handbrake
     };
-    state.current = stepDrive(state.current, input, delta, STANDARD_COUPE);
+    const previousState = state.current;
+    state.current = resolveWorldCollision(
+      previousState,
+      stepDrive(previousState, input, delta, STANDARD_COUPE)
+    );
     speedRef.current = state.current.speed;
 
     if (vehicle.current) {
