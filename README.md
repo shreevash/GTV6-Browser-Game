@@ -33,7 +33,7 @@ The initial foundation includes:
 - A first-drive objective and responsive HUD.
 - Basic vehicle collision against the current building footprints and a shoreline barrier with a pier access opening.
 - Unit tests for vehicle handling, car/building collision, shoreline access, on-foot movement, jumping and vehicle interaction, run by GitHub Actions.
-- On-foot exploration foundation: temporary procedural player blockout, walk/run/jump, building and shore collision, mobile movement pad, drag-to-look camera and parked-car enter/exit.
+- On-foot exploration foundation: a more detailed procedural player blockout with layered jacket/shirt, trousers, shoes, simple facial details and animated arm/leg gait; walk/run/jump, building and shore collision, mobile movement pad, drag-to-look camera and parked-car enter/exit.
 - Versioned local browser save for credits and completed first-drive mission; the first-drive objective awards 250 in-game credits once.
 - Four ambient boulevard traffic vehicles with two-way lane flow, simple same-lane following, proximity slowdowns around the player and low-speed stop response when cars physically overlap.
 - A five-activity data-driven city objective chain with destination beacons, distance progress and one-time credit rewards.
