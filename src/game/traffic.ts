@@ -9,6 +9,19 @@ export interface TrafficVehicle {
 }
 export interface TrafficActor { x: number; z: number; onFoot: boolean; }
 export interface TrafficContactResult { state: import("./drive").DriveState; collided: boolean; }
+export type TrafficSignalPhase = "green" | "amber" | "red";
+const SIGNAL_CYCLE_SECONDS = 20;
+const SIGNAL_GREEN_SECONDS = 8;
+const SIGNAL_AMBER_SECONDS = 2;
+const SIGNAL_INTERSECTIONS = [-52, 0, 52];
+
+export function getTrafficSignalPhase(elapsedTime: number, direction: -1 | 1): TrafficSignalPhase {
+  const safeTime = Number.isFinite(elapsedTime) ? Math.max(0, elapsedTime) : 0;
+  const phaseTime = ((safeTime + (direction < 0 ? 10 : 0)) % SIGNAL_CYCLE_SECONDS);
+  if (phaseTime < SIGNAL_GREEN_SECONDS) return "green";
+  if (phaseTime < SIGNAL_GREEN_SECONDS + SIGNAL_AMBER_SECONDS) return "amber";
+  return "red";
+}
 
 export function createTrafficFleet(): TrafficVehicle[] {
   return [
@@ -47,7 +60,8 @@ export function resolveTrafficVehicleContact(
 export function stepTraffic(
   vehicles: TrafficVehicle[],
   rawDelta: number,
-  actor: TrafficActor
+  actor: TrafficActor,
+  elapsedTime = 0
 ): TrafficVehicle[] {
   const dt = Math.max(0, Math.min(Number.isFinite(rawDelta) ? rawDelta : 0, 0.05));
   return vehicles.map((vehicle, index) => {
@@ -58,6 +72,20 @@ export function stepTraffic(
       if (other.direction !== vehicle.direction || Math.abs(other.x - vehicle.x) > 0.2) continue;
       const gap = (other.z - vehicle.z) * vehicle.direction;
       if (gap > 0 && gap < 12) targetSpeed = Math.min(targetSpeed, Math.max(0, (gap - 4) * 1.2));
+    }
+
+    const upcomingIntersection = SIGNAL_INTERSECTIONS
+      .map((intersectionZ) => ({ distance: (intersectionZ - vehicle.z) * vehicle.direction }))
+      .filter((intersection) => intersection.distance > 0)
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (upcomingIntersection && upcomingIntersection.distance <= 12) {
+      const signal = getTrafficSignalPhase(elapsedTime, vehicle.direction);
+      const shouldStop = signal === "red" || (signal === "amber" && upcomingIntersection.distance > 5);
+      if (shouldStop) {
+        const distanceToStopLine = Math.max(0, upcomingIntersection.distance - 4);
+        const signalApproachSpeed = Math.max(0, (distanceToStopLine - 0.5) * 1.8);
+        targetSpeed = Math.min(targetSpeed, signalApproachSpeed);
+      }
     }
 
     const actorGap = (actor.z - vehicle.z) * vehicle.direction;
