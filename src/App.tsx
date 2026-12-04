@@ -264,7 +264,7 @@ function VehicleModel({ speedRef }: { speedRef: MutableRefObject<number> }) {
             <meshStandardMaterial color="#aeb6ba" metalness={0.78} roughness={0.28} />
           </mesh>
         </group>
-      )))}
+      ))}
       <mesh position={[0, 0.35, 0]}>
         <boxGeometry args={[1.55, 0.1, 3.7]} />
         <meshStandardMaterial color="#22282c" roughness={0.9} />
