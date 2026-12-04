@@ -50,7 +50,7 @@ describe("ambient traffic", () => {
     expect(car.speed).toBeLessThan(0.5);
   });
   it("allows a car through on its green phase", () => {
-    const car = { ...createTrafficFleet()[0], x: -3.1, z: 42, speed: 10 };
+    const car = { ...createTrafficFleet()[0], x: -3.1, z: 42, speed: 9.8 };
     const [next] = stepTraffic([car], 0.05, { x: 80, z: 0, onFoot: false }, 0);
     expect(next.z).toBeGreaterThan(car.z);
     expect(next.speed).toBe(car.speed);
