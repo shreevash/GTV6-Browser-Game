@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
@@ -11,8 +11,10 @@ import {
   type DriveState
 } from "./game/drive";
 import { resolveWorldCollision } from "./game/world";
+import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearVehicle, stepPlayer, type PlayerState } from "./game/player";
 
-type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake";
+type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake" | "sprint";
+type GameMode = "driving" | "onFoot";
 type InputMap = Record<InputKey, boolean>;
 
 const emptyInput = (): InputMap => ({
@@ -21,7 +23,8 @@ const emptyInput = (): InputMap => ({
   reverse: false,
   steerLeft: false,
   steerRight: false,
-  handbrake: false
+  handbrake: false,
+  sprint: false
 });
 
 function Building({ x, z, width, depth, height, color, seed }: {
@@ -280,66 +283,188 @@ function VehicleModel({ speedRef }: { speedRef: MutableRefObject<number> }) {
   );
 }
 
+function PlayerModel({ movingRef }: { movingRef: MutableRefObject<boolean> }) {
+  const leftArm = useRef<THREE.Group>(null);
+  const rightArm = useRef<THREE.Group>(null);
+  const leftLeg = useRef<THREE.Group>(null);
+  const rightLeg = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const swing = movingRef.current ? Math.sin(clock.elapsedTime * 10) * 0.42 : 0;
+    if (leftArm.current) leftArm.current.rotation.x = -swing;
+    if (rightArm.current) rightArm.current.rotation.x = swing;
+    if (leftLeg.current) leftLeg.current.rotation.x = swing;
+    if (rightLeg.current) rightLeg.current.rotation.x = -swing;
+  });
+  return (
+    <group>
+      <mesh position={[0, 1.08, 0]} castShadow>
+        <boxGeometry args={[0.58, 0.72, 0.34]} />
+        <meshStandardMaterial color="#315b68" roughness={0.86} />
+      </mesh>
+      <mesh position={[0, 1.62, 0]} castShadow>
+        <sphereGeometry args={[0.23, 16, 12]} />
+        <meshStandardMaterial color="#c99573" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 1.86, 0]}>
+        <boxGeometry args={[0.44, 0.1, 0.42]} />
+        <meshStandardMaterial color="#263b45" roughness={0.9} />
+      </mesh>
+      <group ref={leftArm} position={[-0.38, 1.28, 0]}>
+        <mesh position={[0, -0.28, 0]} castShadow>
+          <cylinderGeometry args={[0.095, 0.11, 0.58, 8]} />
+          <meshStandardMaterial color="#315b68" roughness={0.9} />
+        </mesh>
+      </group>
+      <group ref={rightArm} position={[0.38, 1.28, 0]}>
+        <mesh position={[0, -0.28, 0]} castShadow>
+          <cylinderGeometry args={[0.095, 0.11, 0.58, 8]} />
+          <meshStandardMaterial color="#315b68" roughness={0.9} />
+        </mesh>
+      </group>
+      <group ref={leftLeg} position={[-0.16, 0.72, 0]}>
+        <mesh position={[0, -0.29, 0]} castShadow>
+          <cylinderGeometry args={[0.12, 0.13, 0.62, 8]} />
+          <meshStandardMaterial color="#303a45" roughness={0.95} />
+        </mesh>
+        <mesh position={[0, -0.61, 0.07]} castShadow>
+          <boxGeometry args={[0.22, 0.13, 0.34]} />
+          <meshStandardMaterial color="#20282e" roughness={0.9} />
+        </mesh>
+      </group>
+      <group ref={rightLeg} position={[0.16, 0.72, 0]}>
+        <mesh position={[0, -0.29, 0]} castShadow>
+          <cylinderGeometry args={[0.12, 0.13, 0.62, 8]} />
+          <meshStandardMaterial color="#303a45" roughness={0.95} />
+        </mesh>
+        <mesh position={[0, -0.61, 0.07]} castShadow>
+          <boxGeometry args={[0.22, 0.13, 0.34]} />
+          <meshStandardMaterial color="#20282e" roughness={0.9} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
 function DrivingScene({
-  inputRef,
-  onTelemetry,
-  onMissionComplete,
-  paused
+  inputRef, interactionRef, cameraYawRef, onTelemetry, onMissionComplete, onGameStatus, paused
 }: {
   inputRef: MutableRefObject<InputMap>;
+  interactionRef: MutableRefObject<boolean>;
+  cameraYawRef: MutableRefObject<number>;
   onTelemetry: (state: DriveState) => void;
   onMissionComplete: () => void;
+  onGameStatus: (mode: GameMode, nearVehicle: boolean) => void;
   paused: boolean;
 }) {
   const vehicle = useRef<THREE.Group>(null);
+  const playerMesh = useRef<THREE.Group>(null);
   const state = useRef<DriveState>(createDriveState());
+  const player = useRef<PlayerState>(createPlayerState());
   const speedRef = useRef(0);
+  const movingRef = useRef(false);
+  const jumpWasDown = useRef(false);
+  const mode = useRef<GameMode>("driving");
   const frameCounter = useRef(0);
   const completed = useRef(false);
+  let nearVehicle = false;
 
   useFrame(({ camera }, delta) => {
     if (paused) return;
     const keys = inputRef.current;
-    const input: DriveInput = {
-      throttle: keys.throttle ? 1 : 0,
-      brake: keys.brake ? 1 : 0,
-      reverse: keys.reverse,
-      steer: (keys.steerRight ? 1 : 0) - (keys.steerLeft ? 1 : 0),
-      handbrake: keys.handbrake
-    };
-    const previousState = state.current;
-    state.current = resolveWorldCollision(
-      previousState,
-      stepDrive(previousState, input, delta, STANDARD_COUPE)
-    );
-    speedRef.current = state.current.speed;
 
-    if (vehicle.current) {
-      vehicle.current.position.set(state.current.x, 0, state.current.z);
-      vehicle.current.rotation.y = state.current.heading;
+    if (interactionRef.current) {
+      interactionRef.current = false;
+      if (mode.current === "driving") {
+        if (Math.abs(state.current.speed) < 0.8) {
+          const exit = getSafeVehicleExitPosition(state.current);
+          if (exit) {
+            player.current = createPlayerState(exit.x, exit.z, state.current.heading);
+            cameraYawRef.current = state.current.heading;
+            state.current = { ...state.current, speed: 0, gear: 0, rpm: 850 };
+            speedRef.current = 0;
+            mode.current = "onFoot";
+            onGameStatus("onFoot", isNearVehicle(player.current, state.current));
+          }
+        }
+      } else if (canEnterVehicle(player.current, state.current)) {
+        state.current = { ...state.current, speed: 0, gear: 0, rpm: 850 };
+        mode.current = "driving";
+        onGameStatus("driving", false);
+      }
     }
 
-    const forward = new THREE.Vector3(Math.sin(state.current.heading), 0, Math.cos(state.current.heading));
-    const target = new THREE.Vector3(state.current.x, 2.2, state.current.z);
-    const desiredCamera = target.clone()
-      .addScaledVector(forward, -9.5)
-      .add(new THREE.Vector3(0, 5.2, 0));
-    camera.position.lerp(desiredCamera, 1 - Math.exp(-4.4 * Math.min(delta, 0.05)));
-    camera.lookAt(target.clone().addScaledVector(forward, 3.2));
+    if (mode.current === "driving") {
+      const input: DriveInput = {
+        throttle: keys.throttle ? 1 : 0,
+        brake: keys.brake ? 1 : 0,
+        reverse: keys.reverse,
+        steer: (keys.steerRight ? 1 : 0) - (keys.steerLeft ? 1 : 0),
+        handbrake: keys.handbrake
+      };
+      const previousState = state.current;
+      state.current = resolveWorldCollision(
+        previousState,
+        stepDrive(previousState, input, delta, STANDARD_COUPE)
+      );
+      speedRef.current = state.current.speed;
+      if (vehicle.current) {
+        vehicle.current.visible = true;
+        vehicle.current.position.set(state.current.x, 0, state.current.z);
+        vehicle.current.rotation.y = state.current.heading;
+      }
+      if (playerMesh.current) playerMesh.current.visible = false;
 
-    if (!completed.current && Math.hypot(state.current.x - 50, state.current.z - 76) < 8) {
+      const forward = new THREE.Vector3(Math.sin(state.current.heading), 0, Math.cos(state.current.heading));
+      const target = new THREE.Vector3(state.current.x, 2.2, state.current.z);
+      const desiredCamera = target.clone().addScaledVector(forward, -9.5).add(new THREE.Vector3(0, 5.2, 0));
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-4.4 * Math.min(delta, 0.05)));
+      camera.lookAt(target.clone().addScaledVector(forward, 3.2));
+      nearVehicle = false;
+      movingRef.current = false;
+    } else {
+      const moveX = (keys.steerRight ? 1 : 0) - (keys.steerLeft ? 1 : 0);
+      const moveY = (keys.throttle ? 1 : 0) - (keys.brake ? 1 : 0);
+      const jumpPressed = keys.handbrake && !jumpWasDown.current;
+      jumpWasDown.current = keys.handbrake;
+      movingRef.current = Math.abs(moveX) + Math.abs(moveY) > 0.08;
+      player.current = stepPlayer(player.current, {
+        moveX, moveY, sprint: keys.sprint, jump: jumpPressed, cameraHeading: cameraYawRef.current
+      }, delta);
+
+      if (playerMesh.current) {
+        playerMesh.current.visible = true;
+        playerMesh.current.position.set(player.current.x, player.current.height, player.current.z);
+        playerMesh.current.rotation.y = player.current.heading;
+      }
+      if (vehicle.current) vehicle.current.visible = true;
+
+      const forward = new THREE.Vector3(Math.sin(cameraYawRef.current), 0, Math.cos(cameraYawRef.current));
+      const target = new THREE.Vector3(player.current.x, player.current.height + 1.35, player.current.z);
+      const desiredCamera = target.clone().addScaledVector(forward, -6.2).add(new THREE.Vector3(0, 3.15, 0));
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-5.2 * Math.min(delta, 0.05)));
+      camera.lookAt(target.clone().addScaledVector(forward, 1.2));
+      speedRef.current = 0;
+      nearVehicle = canEnterVehicle(player.current, state.current);
+    }
+
+    const activeX = mode.current === "driving" ? state.current.x : player.current.x;
+    const activeZ = mode.current === "driving" ? state.current.z : player.current.z;
+    if (!completed.current && Math.hypot(activeX - 50, activeZ - 76) < 8) {
       completed.current = true;
       onMissionComplete();
     }
-
     frameCounter.current += 1;
-    if (frameCounter.current % 8 === 0) onTelemetry({ ...state.current });
+    if (frameCounter.current % 8 === 0) {
+      onTelemetry({ ...state.current });
+      onGameStatus(mode.current, nearVehicle);
+    }
   });
 
   return (
-    <group ref={vehicle}>
-      <VehicleModel speedRef={speedRef} />
-    </group>
+    <>
+      <group ref={vehicle}><VehicleModel speedRef={speedRef} /></group>
+      <group ref={playerMesh} visible={false}><PlayerModel movingRef={movingRef} /></group>
+    </>
   );
 }
 
@@ -364,12 +489,60 @@ function HoldButton({
   );
 }
 
+function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const update = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const radius = rect.width * 0.31;
+    let x = event.clientX - (rect.left + rect.width / 2);
+    let y = event.clientY - (rect.top + rect.height / 2);
+    const length = Math.hypot(x, y);
+    if (length > radius) { x = (x / length) * radius; y = (y / length) * radius; }
+    setOffset({ x, y });
+    onMove(x / radius, -y / radius);
+  };
+  const release = () => { setOffset({ x: 0, y: 0 }); onMove(0, 0); };
+  return (
+    <div className="move-stick" role="group" aria-label="On-foot movement"
+      onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); update(event); }}
+      onPointerMove={(event) => { if (event.buttons > 0) update(event); }}
+      onPointerUp={(event) => { event.preventDefault(); release(); }}
+      onPointerCancel={release} onLostPointerCapture={release}>
+      <span className="move-stick-knob" style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }} />
+      <small>MOVE</small>
+    </div>
+  );
+}
+
+function LookPad({ onLook }: { onLook: (deltaX: number) => void }) {
+  const lastX = useRef<number | null>(null);
+  return (
+    <div className="look-pad" aria-label="Drag to look around"
+      onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); lastX.current = event.clientX; }}
+      onPointerMove={(event) => {
+        if (lastX.current === null) return;
+        const delta = event.clientX - lastX.current;
+        lastX.current = event.clientX;
+        onLook(delta);
+      }}
+      onPointerUp={() => { lastX.current = null; }}
+      onPointerCancel={() => { lastX.current = null; }}
+      onLostPointerCapture={() => { lastX.current = null; }}>
+      <span>DRAG TO LOOK</span>
+    </div>
+  );
+}
+
 export default function App() {
   const inputRef = useRef<InputMap>(emptyInput());
   const [telemetry, setTelemetry] = useState<DriveState>(createDriveState());
   const [missionComplete, setMissionComplete] = useState(false);
   const [paused, setPaused] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [gameMode, setGameMode] = useState<GameMode>("driving");
+  const [nearVehicle, setNearVehicle] = useState(false);
+  const interactionRef = useRef(false);
+  const cameraYawRef = useRef(0);
 
   const setKey = useCallback((key: InputKey, value: boolean) => {
     inputRef.current[key] = value;
@@ -381,7 +554,8 @@ export default function App() {
       KeyS: "brake", ArrowDown: "brake",
       KeyA: "steerLeft", ArrowLeft: "steerLeft",
       KeyD: "steerRight", ArrowRight: "steerRight",
-      Space: "handbrake"
+      Space: "handbrake",
+      ShiftLeft: "sprint", ShiftRight: "sprint"
     };
     const down = (event: KeyboardEvent) => {
       const key = keyMap[event.code];
@@ -390,6 +564,7 @@ export default function App() {
         inputRef.current[key] = true;
       }
       if (event.code === "KeyR") inputRef.current.reverse = true;
+      if (event.code === "KeyE") { event.preventDefault(); interactionRef.current = true; }
       if (event.code === "Escape") setPaused((value) => !value);
     };
     const up = (event: KeyboardEvent) => {
@@ -419,6 +594,16 @@ export default function App() {
 
   const telemetryUpdate = useCallback((next: DriveState) => setTelemetry(next), []);
   const missionUpdate = useCallback(() => setMissionComplete(true), []);
+  const gameStatusUpdate = useCallback((mode: GameMode, closeToVehicle: boolean) => {
+    setGameMode(mode);
+    setNearVehicle(closeToVehicle);
+  }, []);
+  const updateFootStick = useCallback((x: number, y: number) => {
+    setKey("steerLeft", x < -0.12);
+    setKey("steerRight", x > 0.12);
+    setKey("throttle", y > 0.12);
+    setKey("brake", y < -0.12);
+  }, [setKey]);
 
   const speedKmh = Math.round(Math.abs(telemetry.speed) * 3.6);
   const gearLabel = formatGear(telemetry.gear);
@@ -452,7 +637,7 @@ export default function App() {
         />
         <Suspense fallback={null}>
           <CityWorld />
-          <DrivingScene inputRef={inputRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} paused={paused} />
+          <DrivingScene inputRef={inputRef} interactionRef={interactionRef} cameraYawRef={cameraYawRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} onGameStatus={gameStatusUpdate} paused={paused} />
         </Suspense>
       </Canvas>
 
@@ -461,7 +646,7 @@ export default function App() {
           <span className="brand-mark">G</span>
           <div><strong>GTV6</strong><small>AURELIA BAY</small></div>
         </div>
-        <div className="district-pill"><span className="live-dot" /> MERIDIAN CORE</div>
+        <div className="district-pill"><span className="live-dot" /> {gameMode === "driving" ? "MERIDIAN CORE" : "ON FOOT · MERIDIAN CORE"}</div>
         <button className="icon-button" onClick={() => setPaused((value) => !value)} aria-label="Pause game">Ⅱ</button>
       </header>
 
@@ -472,35 +657,53 @@ export default function App() {
         <div className="mission-progress"><i style={{ width: missionComplete ? "100%" : `${Math.min(96, Math.max(0, (Math.hypot(telemetry.x, telemetry.z) / 90) * 100))}%` }} /></div>
       </section>
 
-      <section className="vehicle-hud">
+      <section className={gameMode === "driving" ? "vehicle-hud" : "vehicle-hud is-hidden"}>
         <div className="speed-readout"><strong>{speedKmh}</strong><span>KM/H</span></div>
         <div className="gear-readout"><small>GEAR</small><strong>{gearLabel}</strong></div>
         <div className="rpm-meter"><div className="rpm-track"><i style={{ width: `${Math.min(100, (telemetry.rpm / 6200) * 100)}%` }} /></div><small>RPM</small></div>
       </section>
 
-      <div className="controls-layer" aria-label="Driving controls">
-        <div className="steering-controls">
-          <HoldButton label="Left" icon="◀" onDown={() => setKey("steerLeft", true)} onUp={() => setKey("steerLeft", false)} />
-          <HoldButton label="Right" icon="▶" onDown={() => setKey("steerRight", true)} onUp={() => setKey("steerRight", false)} />
+      {gameMode === "driving" ? (
+        <div className="controls-layer" aria-label="Driving controls">
+          <div className="steering-controls">
+            <HoldButton label="Left" icon="◀" onDown={() => setKey("steerLeft", true)} onUp={() => setKey("steerLeft", false)} />
+            <HoldButton label="Right" icon="▶" onDown={() => setKey("steerRight", true)} onUp={() => setKey("steerRight", false)} />
+          </div>
+          <div className="pedal-controls">
+            <HoldButton label="Brake" icon="Ⅱ" className="brake-pedal" onDown={() => setKey("brake", true)} onUp={() => setKey("brake", false)} />
+            <HoldButton label="Reverse" icon="R" className="reverse-pedal" onDown={() => setKey("reverse", true)} onUp={() => setKey("reverse", false)} />
+            <HoldButton label="Accelerate" icon="▲" className="accelerator-pedal" onDown={() => setKey("throttle", true)} onUp={() => setKey("throttle", false)} />
+          </div>
         </div>
-        <div className="pedal-controls">
-          <HoldButton label="Brake" icon="Ⅱ" className="brake-pedal" onDown={() => setKey("brake", true)} onUp={() => setKey("brake", false)} />
-          <HoldButton label="Reverse" icon="R" className="reverse-pedal" onDown={() => setKey("reverse", true)} onUp={() => setKey("reverse", false)} />
-          <HoldButton label="Accelerate" icon="▲" className="accelerator-pedal" onDown={() => setKey("throttle", true)} onUp={() => setKey("throttle", false)} />
+      ) : (
+        <div className="foot-controls-layer" aria-label="On-foot controls">
+          <MoveStick onMove={updateFootStick} />
+          <LookPad onLook={(deltaX) => { cameraYawRef.current += deltaX * 0.006; }} />
+          <div className="foot-actions">
+            <HoldButton label="Jump" icon="↟" className="foot-action-button" onDown={() => setKey("handbrake", true)} onUp={() => setKey("handbrake", false)} />
+            <HoldButton label="Run" icon="»" className="foot-action-button run-button" onDown={() => setKey("sprint", true)} onUp={() => setKey("sprint", false)} />
+          </div>
         </div>
-      </div>
+      )}
+
+      {(gameMode === "driving" || nearVehicle) && (
+        <button className="interaction-button"
+          disabled={gameMode === "driving" && speedKmh > 2}
+          onClick={() => { interactionRef.current = true; }}>
+          {gameMode === "driving" ? (speedKmh > 2 ? "STOP TO EXIT" : "EXIT VEHICLE") : "ENTER VEHICLE"}
+          <span>E</span>
+        </button>
+      )}
 
       <footer className="bottom-hud">
-        <span><i className="keycap">WASD</i> DRIVE <i className="keycap">SPACE</i> HANDBRAKE</span>
+        {gameMode === "driving" ? <span><i className="keycap">WASD</i> DRIVE <i className="keycap">SPACE</i> HANDBRAKE</span> : <span><i className="keycap">WASD</i> MOVE <i className="keycap">SHIFT</i> RUN <i className="keycap">SPACE</i> JUMP <i className="keycap">E</i> CAR</span>}
         <button onClick={() => setShowHelp((value) => !value)}>CONTROLS ?</button>
       </footer>
 
       {showHelp && (
         <div className="help-panel">
           <button className="panel-close" onClick={() => setShowHelp(false)}>×</button>
-          <strong>Driving controls</strong>
-          <p>W / ↑ accelerate · S / ↓ brake · R reverse · A/D or ←/→ steer · Space handbrake.</p>
-          <p>Automatic gears change with road speed. Reverse engages only when requested and the car has slowed.</p>
+          {gameMode === "driving" ? <><strong>Driving controls</strong><p>W / ↑ accelerate · S / ↓ brake · R reverse · A/D or ←/→ steer · Space handbrake.</p><p>Stop the car, then press E or EXIT VEHICLE to explore on foot.</p></> : <><strong>On-foot controls</strong><p>WASD move · Shift run · Space jump · drag the right side to look around.</p><p>Walk close to your parked car and press E to get back in.</p></>}
         </div>
       )}
 

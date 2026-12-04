@@ -32,9 +32,10 @@ The initial foundation includes:
 - Keyboard driving and a mobile steering/pedal control layout.
 - A first-drive objective and responsive HUD.
 - Basic vehicle collision against the current building footprints and a shoreline barrier with a pier access opening.
-- Unit tests for vehicle handling, building collision and shoreline access, run by GitHub Actions.
+- Unit tests for vehicle handling, car/building collision, shoreline access, on-foot movement, jumping and vehicle interaction, run by GitHub Actions.
+- On-foot exploration foundation: temporary procedural player blockout, walk/run/jump, building and shore collision, mobile movement pad, drag-to-look camera and parked-car enter/exit.
 
-This is a first driving slice, not a claim that the full open world is complete. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
+This is an early driving and on-foot exploration slice, not a claim that the full open world is complete. The current player is a temporary procedural blockout rather than final realistic character art or a finished animation rig. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
 
 ## Run locally
 

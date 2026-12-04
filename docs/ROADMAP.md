@@ -20,10 +20,11 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [ ] Tune handling against repeatable test route
 
 ## M2 — Player exploration
-- [ ] On-foot controller, camera, jump and interaction
-- [ ] Independent on-foot touch joystick and look zone
-- [ ] Enter/exit vehicle with safe placement
-- [ ] Basic animation states and save data
+- [x] On-foot controller, third-person follow camera and jump
+- [x] Independent on-foot touch movement pad and drag-to-look zone
+- [x] Enter/exit parked vehicle with safe-side placement and proximity check
+- [x] Temporary procedural player blockout with basic walk-cycle limb motion
+- [ ] Final licensed realistic character model, animation rig and persistent save data
 
 ## M3 — Vehicle and world foundation
 - [ ] Rapier collision integration and suspension approach
