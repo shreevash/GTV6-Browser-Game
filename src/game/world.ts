@@ -27,6 +27,7 @@ export function resolveWorldCollision(previous: DriveState, next: DriveState): D
 
     if (x <= minX || x >= maxX || z <= minZ || z >= maxZ) continue;
 
+    speed = 0;
     const pushX = Math.min(x - minX, maxX - x);
     const pushZ = Math.min(z - minZ, maxZ - z);
 
