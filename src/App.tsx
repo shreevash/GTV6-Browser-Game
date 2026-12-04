@@ -252,7 +252,7 @@ function VehicleModel({ speedRef }: { speedRef: MutableRefObject<number> }) {
       {[-1, 1].flatMap((side) => [1.35, -1.35].map((z) => ({ side, z }))).map(({ side, z }, index) => (
         <group
           key={side + ":" + z}
-          ref={(element) => { wheelRefs.current[index] = element; }}
+          ref={(element) => { if (element) wheelRefs.current[index] = element; }}
           position={[side * 1.02, 0.42, z]}
         >
           <mesh rotation={[0, 0, Math.PI / 2]}>
@@ -276,11 +276,13 @@ function VehicleModel({ speedRef }: { speedRef: MutableRefObject<number> }) {
 function DrivingScene({
   inputRef,
   onTelemetry,
-  onMissionComplete
+  onMissionComplete,
+  paused
 }: {
   inputRef: MutableRefObject<InputMap>;
   onTelemetry: (state: DriveState) => void;
   onMissionComplete: () => void;
+  paused: boolean;
 }) {
   const vehicle = useRef<THREE.Group>(null);
   const state = useRef<DriveState>(createDriveState());
@@ -289,6 +291,7 @@ function DrivingScene({
   const completed = useRef(false);
 
   useFrame(({ camera }, delta) => {
+    if (paused) return;
     const keys = inputRef.current;
     const input: DriveInput = {
       throttle: keys.throttle ? 1 : 0,
