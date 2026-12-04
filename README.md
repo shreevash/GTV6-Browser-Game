@@ -35,7 +35,7 @@ The initial foundation includes:
 - Unit tests for vehicle handling, car/building collision, shoreline access, on-foot movement, jumping and vehicle interaction, run by GitHub Actions.
 - On-foot exploration foundation: a more detailed procedural player blockout with layered jacket/shirt, trousers, shoes, simple facial details and animated arm/leg gait; walk/run/jump, building and shore collision, mobile movement pad, two-axis drag-to-look camera (horizontal and vertical view adjustment) and parked-car enter/exit.
 - Versioned local browser save for credits and completed first-drive mission; the first-drive objective awards 250 in-game credits once.
-- Four ambient boulevard traffic vehicles with two-way lane flow, simple same-lane following, proximity slowdowns around the player and low-speed stop response when cars physically overlap.
+- Four ambient boulevard traffic vehicles with two-way lane flow, same-lane following, proximity slowdowns and stop response on contact; three timed intersections now show opposing red/amber/green signal heads and make traffic stop before red lights.
 - A five-activity data-driven city objective chain with destination beacons, distance progress and one-time credit rewards.
 - A compact live minimap with your heading, city roads/waterfront and next-objective marker.
 - Production vendor chunking uses Vite/Rolldown code-splitting groups. A lightweight start screen delays loading the 3D game module until the player enters Aurelia Bay.
