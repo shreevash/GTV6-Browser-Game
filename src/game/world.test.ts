@@ -5,12 +5,12 @@ import { resolveWorldCollision } from "./world";
 describe("world collision", () => {
   it("keeps the car outside building footprints", () => {
     const previous = { ...createDriveState(), x: 0, z: 0 };
-    const next = { ...previous, x: 24, z: -42, speed: 18 };
+    const next = { ...previous, x: 24, z: -39, speed: 18 };
     const resolved = resolveWorldCollision(previous, next);
     const overlapsBuilding = resolved.x > 24 - 4 - 1.35 &&
       resolved.x < 24 + 4 + 1.35 &&
-      resolved.z > -42 - 4 - 1.35 &&
-      resolved.z < -42 + 4 + 1.35;
+      resolved.z > -39 - 4 - 1.35 &&
+      resolved.z < -39 + 4 + 1.35;
     expect(overlapsBuilding).toBe(false);
     expect(resolved.speed).toBe(0);
   });
