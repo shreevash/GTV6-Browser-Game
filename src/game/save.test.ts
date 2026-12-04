@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   completeMission, createDefaultSave, GAME_SAVE_KEY, loadGameSave, parseGameSave,
-  saveWorldSnapshot, writeGameSave
+  saveActiveLocation, saveWorldSnapshot, writeGameSave
 } from "./save";
 import type { SaveStorage } from "./save";
 function memoryStorage(initial: string | null = null): SaveStorage {
@@ -47,6 +47,20 @@ describe("local game save", () => {
     );
     expect(writeGameSave(save, storage)).toBe(true);
     expect(loadGameSave(storage)).toEqual(save);
+  });
+  it("checkpoints the active vehicle location without overwriting the parked player", () => {
+    const base = saveWorldSnapshot(createDefaultSave(),
+      { x: 12, z: 34, heading: 0.5 }, { x: 9, z: 30, heading: 0.4 }, "driving");
+    expect(saveActiveLocation(base, { x: 20, z: 40, heading: 1 }, "driving")).toEqual({
+      ...base, vehicle: { x: 20, z: 40, heading: 1 }, mode: "driving"
+    });
+  });
+  it("checkpoints the on-foot location without overwriting the parked vehicle", () => {
+    const base = saveWorldSnapshot(createDefaultSave(),
+      { x: 12, z: 34, heading: 0.5 }, { x: 9, z: 30, heading: 0.4 }, "onFoot");
+    expect(saveActiveLocation(base, { x: 15, z: 31, heading: 0.8 }, "onFoot")).toEqual({
+      ...base, player: { x: 15, z: 31, heading: 0.8 }, mode: "onFoot"
+    });
   });
   it("awards a mission reward only once", () => {
     const save = completeMission(createDefaultSave(), "first-drive", 250);
