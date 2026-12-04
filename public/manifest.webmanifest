@@ -1,0 +1,19 @@
+{
+  "name": "GTV6 — Aurelia Bay",
+  "short_name": "GTV6",
+  "description": "An original coastal open-world driving and exploration game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#08131d",
+  "theme_color": "#08131d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
