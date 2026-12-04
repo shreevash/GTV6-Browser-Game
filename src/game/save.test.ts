@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { completeMission, createDefaultSave, GAME_SAVE_KEY, loadGameSave, parseGameSave, writeGameSave } from "./save";
+import {
+  completeMission, createDefaultSave, GAME_SAVE_KEY, loadGameSave, parseGameSave,
+  saveWorldSnapshot, writeGameSave
+} from "./save";
 import type { SaveStorage } from "./save";
 function memoryStorage(initial: string | null = null): SaveStorage {
   let value = initial;
@@ -17,14 +20,31 @@ describe("local game save", () => {
     expect(parseGameSave(JSON.stringify({ version: 9, credits: 900, completedMissions: ["first-drive"] })))
       .toEqual(createDefaultSave());
   });
-  it("sanitizes saved progress before using it", () => {
-    expect(parseGameSave(JSON.stringify({
-      version: 1, credits: -50, completedMissions: ["first-drive", "first-drive", 12, ""]
-    }))).toEqual({ version: 1, credits: 0, completedMissions: ["first-drive"] });
+  it("migrates version 1 saves without losing mission progress", () => {
+    expect(parseGameSave(JSON.stringify({ version: 1, credits: 250, completedMissions: ["first-drive"] })))
+      .toEqual({
+        version: 2, credits: 250, completedMissions: ["first-drive"],
+        vehicle: { x: 0, z: 0, heading: 0 }, player: { x: 0, z: 0, heading: 0 }, mode: "driving"
+      });
   });
-  it("writes and loads progress from storage", () => {
+  it("sanitizes saved progress and location values", () => {
+    expect(parseGameSave(JSON.stringify({
+      version: 2, credits: -50, completedMissions: ["first-drive", "first-drive", 12, ""],
+      vehicle: { x: 999, z: 999, heading: 999 }, mode: "broken"
+    }))).toEqual({
+      version: 2, credits: 0, completedMissions: ["first-drive"],
+      vehicle: { x: 60, z: 118, heading: Math.PI * 2 },
+      player: { x: 0, z: 0, heading: 0 }, mode: "driving"
+    });
+  });
+  it("writes and loads progress and world positions", () => {
     const storage = memoryStorage();
-    const save = { version: 1 as const, credits: 250, completedMissions: ["first-drive"] };
+    const save = saveWorldSnapshot(
+      { ...createDefaultSave(), credits: 250, completedMissions: ["first-drive"] },
+      { x: 12, z: 34, heading: 0.5 },
+      { x: 10, z: 32, heading: 0.5 },
+      "onFoot"
+    );
     expect(writeGameSave(save, storage)).toBe(true);
     expect(loadGameSave(storage)).toEqual(save);
   });

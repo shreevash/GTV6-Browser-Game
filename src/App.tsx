@@ -10,9 +10,9 @@ import {
   type DriveInput,
   type DriveState
 } from "./game/drive";
-import { resolveWorldCollision } from "./game/world";
+import { isWorldPositionWalkable, resolveWorldCollision } from "./game/world";
 import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearVehicle, stepPlayer, type PlayerState } from "./game/player";
-import { completeMission, loadGameSave, writeGameSave } from "./game/save";
+import { completeMission, loadGameSave, saveWorldSnapshot, writeGameSave, type SavedLocation, type SaveMode } from "./game/save";
 import { createTrafficFleet, resolveTrafficVehicleContact, stepTraffic, type TrafficActor, type TrafficVehicle } from "./game/traffic";
 import { createGraphicsPreset, loadGraphicsSettings, saveGraphicsSettings, type GraphicsSettings } from "./game/graphics";
 
@@ -483,7 +483,7 @@ function TrafficSystem({ actorPositionRef, trafficRef }: { actorPositionRef: Mut
 }
 
 function DrivingScene({
-  inputRef, interactionRef, cameraYawRef, onTelemetry, onMissionComplete, onGameStatus, paused
+  inputRef, interactionRef, cameraYawRef, onTelemetry, onMissionComplete, onGameStatus, onSaveSnapshot, initialVehicle, initialPlayer, initialMode, paused
 }: {
   inputRef: MutableRefObject<InputMap>;
   interactionRef: MutableRefObject<boolean>;
@@ -491,18 +491,29 @@ function DrivingScene({
   onTelemetry: (state: DriveState) => void;
   onMissionComplete: () => void;
   onGameStatus: (mode: GameMode, nearVehicle: boolean) => void;
+  onSaveSnapshot: (vehicle: DriveState, player: PlayerState, mode: SaveMode) => void;
+  initialVehicle: SavedLocation;
+  initialPlayer: SavedLocation;
+  initialMode: GameMode;
   paused: boolean;
 }) {
   const vehicle = useRef<THREE.Group>(null);
   const playerMesh = useRef<THREE.Group>(null);
-  const state = useRef<DriveState>(createDriveState());
-  const player = useRef<PlayerState>(createPlayerState());
+  const vehicleStart = isWorldPositionWalkable(initialVehicle.x, initialVehicle.z, 1.35) ? initialVehicle : { x: 0, z: 0, heading: 0 };
+  const playerStart = isWorldPositionWalkable(initialPlayer.x, initialPlayer.z) ? initialPlayer : { x: 0, z: 0, heading: 0 };
+  const state = useRef<DriveState>({ ...createDriveState(), ...vehicleStart });
+  const player = useRef<PlayerState>(createPlayerState(playerStart.x, playerStart.z, playerStart.heading));
   const speedRef = useRef(0);
   const movingRef = useRef(false);
   const actorPositionRef = useRef<TrafficActor>({ x: 0, z: 0, onFoot: false });
   const trafficRef = useRef<TrafficVehicle[]>(createTrafficFleet());
   const jumpWasDown = useRef(false);
-  const mode = useRef<GameMode>("driving");
+  const mode = useRef<GameMode>(initialMode);
+  const cameraInitialized = useRef(false);
+  if (!cameraInitialized.current) {
+    cameraYawRef.current = initialMode === "onFoot" ? playerStart.heading : vehicleStart.heading;
+    cameraInitialized.current = true;
+  }
   const frameCounter = useRef(0);
   const completed = useRef(false);
   let nearVehicle = false;
@@ -596,6 +607,9 @@ function DrivingScene({
       onMissionComplete();
     }
     frameCounter.current += 1;
+    if (frameCounter.current % 300 === 0) {
+      onSaveSnapshot({ ...state.current }, { ...player.current }, mode.current);
+    }
     if (frameCounter.current % 8 === 0) {
       onTelemetry({ ...state.current });
       onGameStatus(mode.current, nearVehicle);
@@ -685,7 +699,7 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [showGraphics, setShowGraphics] = useState(false);
   const [graphics, setGraphics] = useState<GraphicsSettings>(() => loadGraphicsSettings());
-  const [gameMode, setGameMode] = useState<GameMode>("driving");
+  const [gameMode, setGameMode] = useState<GameMode>(() => saveData.mode);
   const [nearVehicle, setNearVehicle] = useState(false);
   const interactionRef = useRef(false);
   const cameraYawRef = useRef(0);
@@ -742,6 +756,9 @@ export default function App() {
   }, [paused]);
 
   const telemetryUpdate = useCallback((next: DriveState) => setTelemetry(next), []);
+  const saveSnapshotUpdate = useCallback((vehicle: DriveState, player: PlayerState, mode: SaveMode) => {
+    setSaveData((current) => saveWorldSnapshot(current, vehicle, player, mode));
+  }, []);
   const missionUpdate = useCallback(() => {
     setSaveData((current) => completeMission(current, "first-drive", 250));
   }, []);
@@ -788,7 +805,7 @@ export default function App() {
         />
         <Suspense fallback={null}>
           <CityWorld />
-          <DrivingScene inputRef={inputRef} interactionRef={interactionRef} cameraYawRef={cameraYawRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} onGameStatus={gameStatusUpdate} paused={paused} />
+          <DrivingScene inputRef={inputRef} interactionRef={interactionRef} cameraYawRef={cameraYawRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} onGameStatus={gameStatusUpdate} onSaveSnapshot={saveSnapshotUpdate} initialVehicle={saveData.vehicle} initialPlayer={saveData.player} initialMode={saveData.mode} paused={paused} />
         </Suspense>
       </Canvas>
 
