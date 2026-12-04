@@ -8,6 +8,7 @@ export interface TrafficVehicle {
   color: string;
 }
 export interface TrafficActor { x: number; z: number; onFoot: boolean; }
+export interface TrafficContactResult { state: import("./drive").DriveState; collided: boolean; }
 
 export function createTrafficFleet(): TrafficVehicle[] {
   return [
@@ -16,6 +17,31 @@ export function createTrafficFleet(): TrafficVehicle[] {
     { id: "east-1", x: 3.1, z: 72, direction: -1, baseSpeed: 10.1, speed: 10.1, color: "#71846d" },
     { id: "east-2", x: 3.1, z: 18, direction: -1, baseSpeed: 9.1, speed: 9.1, color: "#a85f50" }
   ];
+}
+
+export function resolveTrafficVehicleContact(
+  actor: import("./drive").DriveState,
+  vehicles: TrafficVehicle[],
+  actorWidth = 1.9,
+  actorLength = 4.1
+): TrafficContactResult {
+  for (const vehicle of vehicles) {
+    const dx = vehicle.x - actor.x;
+    const dz = vehicle.z - actor.z;
+    const cosine = Math.cos(actor.heading);
+    const sine = Math.sin(actor.heading);
+    const localRight = dx * cosine - dz * sine;
+    const localForward = dx * sine + dz * cosine;
+    const combinedHalfWidth = actorWidth / 2 + 0.91;
+    const combinedHalfLength = actorLength / 2 + 1.85;
+    if (Math.abs(localRight) < combinedHalfWidth && Math.abs(localForward) < combinedHalfLength) {
+      return {
+        state: { ...actor, speed: 0, gear: 0, rpm: 850 },
+        collided: true
+      };
+    }
+  }
+  return { state: actor, collided: false };
 }
 
 export function stepTraffic(

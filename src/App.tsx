@@ -13,7 +13,7 @@ import {
 import { resolveWorldCollision } from "./game/world";
 import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearVehicle, stepPlayer, type PlayerState } from "./game/player";
 import { completeMission, loadGameSave, writeGameSave } from "./game/save";
-import { createTrafficFleet, stepTraffic, type TrafficActor } from "./game/traffic";
+import { createTrafficFleet, resolveTrafficVehicleContact, stepTraffic, type TrafficActor, type TrafficVehicle } from "./game/traffic";
 import { createGraphicsPreset, loadGraphicsSettings, saveGraphicsSettings, type GraphicsSettings } from "./game/graphics";
 
 type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake" | "sprint";
@@ -433,13 +433,12 @@ function PlayerModel({ movingRef }: { movingRef: MutableRefObject<boolean> }) {
   );
 }
 
-function TrafficSystem({ actorPositionRef }: { actorPositionRef: MutableRefObject<TrafficActor> }) {
-  const initialFleet = useMemo(() => createTrafficFleet(), []);
-  const traffic = useRef(initialFleet);
+function TrafficSystem({ actorPositionRef, trafficRef }: { actorPositionRef: MutableRefObject<TrafficActor>; trafficRef: MutableRefObject<TrafficVehicle[]> }) {
+  const initialFleet = useMemo(() => trafficRef.current, []);
   const cars = useRef<THREE.Group[]>([]);
   useFrame((_, delta) => {
-    traffic.current = stepTraffic(traffic.current, delta, actorPositionRef.current);
-    traffic.current.forEach((vehicle, index) => {
+    trafficRef.current = stepTraffic(trafficRef.current, delta, actorPositionRef.current);
+    trafficRef.current.forEach((vehicle, index) => {
       const group = cars.current[index];
       if (!group) return;
       group.position.set(vehicle.x, 0, vehicle.z);
@@ -501,6 +500,7 @@ function DrivingScene({
   const speedRef = useRef(0);
   const movingRef = useRef(false);
   const actorPositionRef = useRef<TrafficActor>({ x: 0, z: 0, onFoot: false });
+  const trafficRef = useRef<TrafficVehicle[]>(createTrafficFleet());
   const jumpWasDown = useRef(false);
   const mode = useRef<GameMode>("driving");
   const frameCounter = useRef(0);
@@ -545,6 +545,8 @@ function DrivingScene({
         previousState,
         stepDrive(previousState, input, delta, STANDARD_COUPE)
       );
+      const trafficContact = resolveTrafficVehicleContact(state.current, trafficRef.current);
+      state.current = trafficContact.state;
       speedRef.current = state.current.speed;
       if (vehicle.current) {
         vehicle.current.visible = true;
@@ -602,7 +604,7 @@ function DrivingScene({
 
   return (
     <>
-      <TrafficSystem actorPositionRef={actorPositionRef} />
+      <TrafficSystem actorPositionRef={actorPositionRef} trafficRef={trafficRef} />
       <group ref={vehicle}><VehicleModel speedRef={speedRef} /></group>
       <group ref={playerMesh} visible={false}><PlayerModel movingRef={movingRef} /></group>
     </>
