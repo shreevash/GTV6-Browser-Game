@@ -36,8 +36,9 @@ The initial foundation includes:
 - On-foot exploration foundation: temporary procedural player blockout, walk/run/jump, building and shore collision, mobile movement pad, drag-to-look camera and parked-car enter/exit.
 - Versioned local browser save for credits and completed first-drive mission; the first-drive objective awards 250 in-game credits once.
 - Four ambient boulevard traffic vehicles with two-way lane flow, simple same-lane following and proximity slowdowns around the player.
+- Production vendor chunking uses Vite/Rolldown code-splitting groups to keep the Three.js/React Three Fiber download in smaller cacheable pieces where module boundaries permit.
 
-This is an early driving and on-foot exploration slice, not a claim that the full open world is complete. The current player is a temporary procedural blockout rather than final realistic character art or a finished animation rig. Current local saves retain credits and completed mission IDs, not yet full vehicle/player world position or garage contents. Traffic is a lightweight boulevard prototype; signals, junction routing and pedestrians remain unfinished. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
+This is an early driving and on-foot exploration slice, not a claim that the full open world is complete. The current player is a temporary procedural blockout rather than final realistic character art or a finished animation rig. Current local saves retain credits and completed mission IDs, not yet full vehicle/player world position or garage contents. Traffic is a lightweight boulevard prototype; signals, junction routing and pedestrians remain unfinished. Bundle splitting is verified by the production build, but real Android cold-load and frame-time measurements are still required. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
 
 ## Run locally
 

@@ -5,11 +5,31 @@ export default defineConfig({
   base: "/GTV6-Browser-Game/",
   plugins: [react()],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes("/node_modules/three/")) return "three-core";
-          if (id.includes("/node_modules/@react-three/fiber/")) return "react-three-fiber";
+        codeSplitting: {
+          groups: [
+            {
+              name: "react-vendor",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+              minSize: 10_000
+            },
+            {
+              name: "three-vendor",
+              test: /node_modules[\\/](three|@react-three)[\\/]/,
+              priority: 20,
+              minSize: 10_000,
+              maxSize: 250_000
+            },
+            {
+              name: "vendor",
+              test: /node_modules[\\/]/,
+              priority: 10,
+              minSize: 20_000,
+              maxSize: 250_000
+            }
+          ]
         }
       }
     }

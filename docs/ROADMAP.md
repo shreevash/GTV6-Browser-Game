@@ -50,6 +50,7 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 
 ## M6 — Content, performance and release
 - [ ] Licensed, optimised character/vehicle/environment GLB assets
+- [x] Initial vendor bundle split to reduce single oversized engine chunk
 - [ ] PC and Phone graphics presets plus manual settings
 - [ ] Browser cross-engine tests and mobile emulation
 - [ ] Performance profiling and memory budget
