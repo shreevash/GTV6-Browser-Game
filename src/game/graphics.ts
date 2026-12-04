@@ -3,7 +3,6 @@ export interface GraphicsSettings {
   preset: GraphicsPreset;
   pixelRatio: number;
   shadows: boolean;
-  antialias: boolean;
   shadowResolution: 512 | 1024;
 }
 export interface GraphicsStorage {
@@ -14,9 +13,9 @@ export const GRAPHICS_SAVE_KEY = "gtv6.aurelia-bay.graphics.v1";
 
 export function createGraphicsPreset(preset: Exclude<GraphicsPreset, "custom">): GraphicsSettings {
   if (preset === "phone") {
-    return { preset, pixelRatio: 0.85, shadows: false, antialias: false, shadowResolution: 512 };
+    return { preset, pixelRatio: 0.85, shadows: false, shadowResolution: 512 };
   }
-  return { preset, pixelRatio: 1.25, shadows: true, antialias: true, shadowResolution: 1024 };
+  return { preset, pixelRatio: 1.25, shadows: true, shadowResolution: 1024 };
 }
 export function getDefaultGraphicsSettings(viewportWidth = 1280): GraphicsSettings {
   return createGraphicsPreset(viewportWidth <= 760 ? "phone" : "pc");
@@ -38,7 +37,6 @@ export function parseGraphicsSettings(raw: string | null, fallback = getDefaultG
       preset,
       pixelRatio: ratio,
       shadows: typeof value.shadows === "boolean" ? value.shadows : fallback.shadows,
-      antialias: typeof value.antialias === "boolean" ? value.antialias : fallback.antialias,
       shadowResolution
     };
   } catch {

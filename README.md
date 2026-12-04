@@ -37,7 +37,7 @@ The initial foundation includes:
 - Versioned local browser save for credits and completed first-drive mission; the first-drive objective awards 250 in-game credits once.
 - Four ambient boulevard traffic vehicles with two-way lane flow, simple same-lane following and proximity slowdowns around the player.
 - Production vendor chunking uses Vite/Rolldown code-splitting groups. A lightweight start screen delays loading the 3D game module until the player enters Aurelia Bay.
-- PC and Phone graphics presets plus manual render-scale, shadow and anti-aliasing controls are available and saved locally.
+- PC and Phone graphics presets plus manual render-scale, dynamic-shadow and shadow-resolution controls are available and saved locally.
 
 This is an early driving and on-foot exploration slice, not a claim that the full open world is complete. The current player is a temporary procedural blockout rather than final realistic character art or a finished animation rig. Current local saves retain credits and completed mission IDs, not yet full vehicle/player world position or garage contents. Traffic is a lightweight boulevard prototype; signals, junction routing and pedestrians remain unfinished. Bundle splitting and lazy start-screen loading are verified by the production build, but real Android cold-load and frame-time measurements are still required. Phone preset lowers render scale and disables dynamic shadows/anti-aliasing by default. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
 

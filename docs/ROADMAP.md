@@ -52,7 +52,7 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [ ] Licensed, optimised character/vehicle/environment GLB assets
 - [x] Initial vendor bundle split to reduce single oversized engine chunk
 - [x] Lazy-load the 3D game after the lightweight boot screen
-- [x] PC and Phone graphics presets plus manual render/shadow/anti-alias settings
+- [x] PC and Phone graphics presets plus manual render-scale/shadow quality settings
 - [ ] Browser cross-engine tests and mobile emulation
 - [ ] Performance profiling and memory budget
 - [ ] Android real-device acceptance pass

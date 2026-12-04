@@ -678,7 +678,7 @@ export default function App() {
         shadows={graphics.shadows}
         dpr={graphics.pixelRatio}
         camera={{ position: [0, 7, -10], fov: 58, near: 0.1, far: 420 }}
-        gl={{ antialias: graphics.antialias, powerPreference: "high-performance", alpha: false }}
+        gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
         onCreated={({ gl }) => {
           gl.outputColorSpace = THREE.SRGBColorSpace;
           gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -803,10 +803,15 @@ export default function App() {
               <input type="checkbox" checked={graphics.shadows}
                 onChange={(event) => setGraphics((current) => ({ ...current, preset: "custom", shadows: event.target.checked }))} />
             </label>
-            <label className="setting-toggle">
-              <span><strong>Anti-aliasing</strong><small>Smoother edges, extra GPU work</small></span>
-              <input type="checkbox" checked={graphics.antialias}
-                onChange={(event) => setGraphics((current) => ({ ...current, preset: "custom", antialias: event.target.checked }))} />
+            <label className="setting-row">
+              <span><strong>Shadow resolution</strong><small>Higher detail costs more GPU</small></span>
+              <select value={graphics.shadowResolution}
+                onChange={(event) => setGraphics((current) => ({
+                  ...current, preset: "custom", shadowResolution: Number(event.target.value) === 1024 ? 1024 : 512
+                }))}>
+                <option value="512">512 · Low</option>
+                <option value="1024">1024 · High</option>
+              </select>
             </label>
             <button className="resume-button settings-done" onClick={() => setShowGraphics(false)}>APPLY & CLOSE</button>
           </div>
