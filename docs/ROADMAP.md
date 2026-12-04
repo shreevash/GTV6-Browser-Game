@@ -36,7 +36,8 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [ ] World-cell streaming and LOD
 
 ## M4 — Living city
-- [ ] Traffic lane following and intersections
+- [x] Basic two-way boulevard traffic with same-lane following and player proximity slowdown
+- [ ] Full road graph, junctions and signal behaviour
 - [ ] Pedestrian route graph and bounded activity radius
 - [ ] Shops, garages and selected interiors
 - [ ] Day/night, weather and ambient audio

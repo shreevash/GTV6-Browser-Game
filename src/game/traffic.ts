@@ -1,0 +1,51 @@
+export interface TrafficVehicle {
+  id: string;
+  x: number;
+  z: number;
+  direction: -1 | 1;
+  baseSpeed: number;
+  speed: number;
+  color: string;
+}
+export interface TrafficActor { x: number; z: number; onFoot: boolean; }
+
+export function createTrafficFleet(): TrafficVehicle[] {
+  return [
+    { id: "west-1", x: -3.1, z: -72, direction: 1, baseSpeed: 9.8, speed: 9.8, color: "#d7a45b" },
+    { id: "west-2", x: -3.1, z: -18, direction: 1, baseSpeed: 8.9, speed: 8.9, color: "#527d91" },
+    { id: "east-1", x: 3.1, z: 72, direction: -1, baseSpeed: 10.1, speed: 10.1, color: "#71846d" },
+    { id: "east-2", x: 3.1, z: 18, direction: -1, baseSpeed: 9.1, speed: 9.1, color: "#a85f50" }
+  ];
+}
+
+export function stepTraffic(
+  vehicles: TrafficVehicle[],
+  rawDelta: number,
+  actor: TrafficActor
+): TrafficVehicle[] {
+  const dt = Math.max(0, Math.min(Number.isFinite(rawDelta) ? rawDelta : 0, 0.05));
+  return vehicles.map((vehicle, index) => {
+    let targetSpeed = vehicle.baseSpeed;
+    for (let otherIndex = 0; otherIndex < vehicles.length; otherIndex++) {
+      if (otherIndex === index) continue;
+      const other = vehicles[otherIndex];
+      if (other.direction !== vehicle.direction || Math.abs(other.x - vehicle.x) > 0.2) continue;
+      const gap = (other.z - vehicle.z) * vehicle.direction;
+      if (gap > 0 && gap < 12) targetSpeed = Math.min(targetSpeed, Math.max(0, (gap - 4) * 1.2));
+    }
+
+    const actorGap = (actor.z - vehicle.z) * vehicle.direction;
+    const actorLaneDistance = Math.abs(actor.x - vehicle.x);
+    const actorClearance = actor.onFoot ? 4.5 : 2.15;
+    if (actorLaneDistance < actorClearance && actorGap > -3 && actorGap < 9) targetSpeed = 0;
+
+    const speedChange = 12 * dt;
+    const speed = vehicle.speed < targetSpeed
+      ? Math.min(targetSpeed, vehicle.speed + speedChange)
+      : Math.max(targetSpeed, vehicle.speed - speedChange);
+    let z = vehicle.z + vehicle.direction * speed * dt;
+    if (z > 112) z = -112;
+    else if (z < -112) z = 112;
+    return { ...vehicle, z, speed };
+  });
+}

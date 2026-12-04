@@ -13,6 +13,7 @@ import {
 import { resolveWorldCollision } from "./game/world";
 import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearVehicle, stepPlayer, type PlayerState } from "./game/player";
 import { completeMission, loadGameSave, writeGameSave } from "./game/save";
+import { createTrafficFleet, stepTraffic, type TrafficActor } from "./game/traffic";
 
 type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake" | "sprint";
 type GameMode = "driving" | "onFoot";
@@ -346,6 +347,56 @@ function PlayerModel({ movingRef }: { movingRef: MutableRefObject<boolean> }) {
   );
 }
 
+function TrafficSystem({ actorPositionRef }: { actorPositionRef: MutableRefObject<TrafficActor> }) {
+  const initialFleet = useMemo(() => createTrafficFleet(), []);
+  const traffic = useRef(initialFleet);
+  const cars = useRef<THREE.Group[]>([]);
+  useFrame((_, delta) => {
+    traffic.current = stepTraffic(traffic.current, delta, actorPositionRef.current);
+    traffic.current.forEach((vehicle, index) => {
+      const group = cars.current[index];
+      if (!group) return;
+      group.position.set(vehicle.x, 0, vehicle.z);
+      group.rotation.y = vehicle.direction > 0 ? 0 : Math.PI;
+    });
+  });
+  return (
+    <group>
+      {initialFleet.map((vehicle, index) => (
+        <group key={vehicle.id} ref={(node) => { if (node) cars.current[index] = node; }}
+          position={[vehicle.x, 0, vehicle.z]}>
+          <mesh position={[0, 0.64, 0]} castShadow>
+            <boxGeometry args={[1.82, 0.52, 3.7]} />
+            <meshStandardMaterial color={vehicle.color} metalness={0.28} roughness={0.48} />
+          </mesh>
+          <mesh position={[0, 1.08, -0.18]}>
+            <boxGeometry args={[1.48, 0.48, 1.82]} />
+            <meshPhysicalMaterial color="#273e4b" metalness={0.3} roughness={0.24} transparent opacity={0.88} />
+          </mesh>
+          {[-0.64, 0.64].map((x) => (
+            <group key={x}>
+              <mesh position={[x, 0.82, 1.82]}>
+                <boxGeometry args={[0.28, 0.13, 0.05]} />
+                <meshStandardMaterial color="#fff0c4" emissive="#ffe6a0" emissiveIntensity={0.45} />
+              </mesh>
+              <mesh position={[x, 0.82, -1.82]}>
+                <boxGeometry args={[0.28, 0.13, 0.05]} />
+                <meshStandardMaterial color="#a92d28" emissive="#d82d24" emissiveIntensity={0.28} />
+              </mesh>
+            </group>
+          ))}
+          {[-1, 1].flatMap((side) => [1.12, -1.12].map((z) => ({ side, z }))).map(({ side, z }) => (
+            <mesh key={side + ":" + z} position={[side * 0.93, 0.38, z]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.32, 0.32, 0.16, 12]} />
+              <meshStandardMaterial color="#15191d" roughness={0.96} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function DrivingScene({
   inputRef, interactionRef, cameraYawRef, onTelemetry, onMissionComplete, onGameStatus, paused
 }: {
@@ -363,6 +414,7 @@ function DrivingScene({
   const player = useRef<PlayerState>(createPlayerState());
   const speedRef = useRef(0);
   const movingRef = useRef(false);
+  const actorPositionRef = useRef<TrafficActor>({ x: 0, z: 0, onFoot: false });
   const jumpWasDown = useRef(false);
   const mode = useRef<GameMode>("driving");
   const frameCounter = useRef(0);
@@ -450,6 +502,7 @@ function DrivingScene({
 
     const activeX = mode.current === "driving" ? state.current.x : player.current.x;
     const activeZ = mode.current === "driving" ? state.current.z : player.current.z;
+    actorPositionRef.current = { x: activeX, z: activeZ, onFoot: mode.current === "onFoot" };
     if (!completed.current && Math.hypot(activeX - 50, activeZ - 76) < 8) {
       completed.current = true;
       onMissionComplete();
@@ -463,6 +516,7 @@ function DrivingScene({
 
   return (
     <>
+      <TrafficSystem actorPositionRef={actorPositionRef} />
       <group ref={vehicle}><VehicleModel speedRef={speedRef} /></group>
       <group ref={playerMesh} visible={false}><PlayerModel movingRef={movingRef} /></group>
     </>
