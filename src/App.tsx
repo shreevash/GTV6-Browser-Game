@@ -12,7 +12,7 @@ import {
 } from "./game/drive";
 import { isWorldPositionWalkable, resolveWorldCollision } from "./game/world";
 import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearVehicle, stepPlayer, type PlayerState } from "./game/player";
-import { completeMission, loadGameSave, saveWorldSnapshot, writeGameSave, type SavedLocation, type SaveMode } from "./game/save";
+import { completeMission, loadGameSave, saveActiveLocation, saveWorldSnapshot, writeGameSave, type SavedLocation, type SaveMode } from "./game/save";
 import { createTrafficFleet, resolveTrafficVehicleContact, stepTraffic, type TrafficActor, type TrafficVehicle } from "./game/traffic";
 import { createGraphicsPreset, loadGraphicsSettings, saveGraphicsSettings, type GraphicsSettings } from "./game/graphics";
 import { getActiveMission, getMissionById, getMissionIndex, getMissionProgress, isMissionReached, MISSIONS, type MissionDefinition } from "./game/missions";
@@ -869,6 +869,8 @@ export default function App() {
   const [graphics, setGraphics] = useState<GraphicsSettings>(() => loadGraphicsSettings());
   const [gameMode, setGameMode] = useState<GameMode>(() => saveData.mode);
   const [nearVehicle, setNearVehicle] = useState(false);
+  const sessionSnapshotRef = useRef({ saveData, telemetry, mode: gameMode });
+  sessionSnapshotRef.current = { saveData, telemetry, mode: gameMode };
   const interactionRef = useRef(false);
   const cameraYawRef = useRef(0);
   const cameraPitchRef = useRef(0);
@@ -879,6 +881,22 @@ export default function App() {
 
   useEffect(() => { writeGameSave(saveData); }, [saveData]);
   useEffect(() => { saveGraphicsSettings(graphics); }, [graphics]);
+
+  useEffect(() => {
+    const persistLatestLocation = () => {
+      const current = sessionSnapshotRef.current;
+      writeGameSave(saveActiveLocation(current.saveData, current.telemetry, current.mode));
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") persistLatestLocation();
+    };
+    window.addEventListener("pagehide", persistLatestLocation);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", persistLatestLocation);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     const keyMap: Record<string, InputKey | undefined> = {
