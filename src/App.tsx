@@ -517,7 +517,7 @@ function DrivingScene({
   interactionRef: MutableRefObject<boolean>;
   cameraYawRef: MutableRefObject<number>;
   onTelemetry: (state: DriveState) => void;
-  onMissionComplete: () => void;
+  onMissionComplete: (missionId: string) => void;
   onGameStatus: (mode: GameMode, nearVehicle: boolean) => void;
   onSaveSnapshot: (vehicle: DriveState, player: PlayerState, mode: SaveMode) => void;
   initialVehicle: SavedLocation;
@@ -570,6 +570,7 @@ function DrivingScene({
         mode.current = "driving";
         onGameStatus("driving", false);
       }
+      onSaveSnapshot({ ...state.current }, { ...player.current }, mode.current);
     }
 
     if (mode.current === "driving") {
