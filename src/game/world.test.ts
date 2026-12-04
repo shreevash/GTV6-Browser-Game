@@ -7,7 +7,11 @@ describe("world collision", () => {
     const previous = { ...createDriveState(), x: 0, z: 0 };
     const next = { ...previous, x: 24, z: -42, speed: 18 };
     const resolved = resolveWorldCollision(previous, next);
-    expect(Math.abs(resolved.x - 24)).toBeGreaterThan(5);
+    const overlapsBuilding = resolved.x > 24 - 4 - 1.35 &&
+      resolved.x < 24 + 4 + 1.35 &&
+      resolved.z > -42 - 4 - 1.35 &&
+      resolved.z < -42 + 4 + 1.35;
+    expect(overlapsBuilding).toBe(false);
     expect(resolved.speed).toBe(0);
   });
 
