@@ -643,11 +643,12 @@ function MiniMap({
 }
 
 function DrivingScene({
-  inputRef, interactionRef, cameraYawRef, onTelemetry, onMissionComplete, onGameStatus, onSaveSnapshot, initialVehicle, initialPlayer, initialMode, missionTarget, paused
+  inputRef, interactionRef, cameraYawRef, cameraPitchRef, onTelemetry, onMissionComplete, onGameStatus, onSaveSnapshot, initialVehicle, initialPlayer, initialMode, missionTarget, paused
 }: {
   inputRef: MutableRefObject<InputMap>;
   interactionRef: MutableRefObject<boolean>;
   cameraYawRef: MutableRefObject<number>;
+  cameraPitchRef: MutableRefObject<number>;
   onTelemetry: (state: DriveState) => void;
   onMissionComplete: (missionId: string) => void;
   onGameStatus: (mode: GameMode, nearVehicle: boolean) => void;
@@ -691,6 +692,7 @@ function DrivingScene({
           if (exit) {
             player.current = createPlayerState(exit.x, exit.z, state.current.heading);
             cameraYawRef.current = state.current.heading;
+            cameraPitchRef.current = 0;
             state.current = { ...state.current, speed: 0, gear: 0, rpm: 850 };
             speedRef.current = 0;
             mode.current = "onFoot";
@@ -756,7 +758,7 @@ function DrivingScene({
       const target = new THREE.Vector3(player.current.x, player.current.height + 1.35, player.current.z);
       const desiredCamera = target.clone().addScaledVector(forward, -6.2).add(new THREE.Vector3(0, 3.15, 0));
       camera.position.lerp(desiredCamera, 1 - Math.exp(-5.2 * Math.min(delta, 0.05)));
-      camera.lookAt(target.clone().addScaledVector(forward, 1.2));
+      camera.lookAt(target.clone().addScaledVector(forward, 1.2).add(new THREE.Vector3(0, cameraPitchRef.current * 5, 0)));
       speedRef.current = 0;
       nearVehicle = canEnterVehicle(player.current, state.current);
     }
@@ -835,18 +837,19 @@ function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
   );
 }
 
-function LookPad({ onLook }: { onLook: (deltaX: number) => void }) {
-  const lastX = useRef<number | null>(null);
+function LookPad({ onLook }: { onLook: (deltaX: number, deltaY: number) => void }) {
+  const lastPoint = useRef<{ x: number; y: number } | null>(null);
   return (
     <div className="look-pad" aria-label="Drag to look around"
-      onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); lastX.current = event.clientX; }}
+      onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); lastPoint.current = { x: event.clientX, y: event.clientY }; }}
       onPointerMove={(event) => {
-        if (lastX.current === null) return;
-        const delta = event.clientX - lastX.current;
-        lastX.current = event.clientX;
-        onLook(delta);
+        if (lastPoint.current === null) return;
+        const deltaX = event.clientX - lastPoint.current.x;
+        const deltaY = event.clientY - lastPoint.current.y;
+        lastPoint.current = { x: event.clientX, y: event.clientY };
+        onLook(deltaX, deltaY);
       }}
-      onPointerUp={() => { lastX.current = null; }}
+      onPointerUp={() => { lastPoint.current = null; }}
       onPointerCancel={() => { lastX.current = null; }}
       onLostPointerCapture={() => { lastX.current = null; }}>
       <span>DRAG TO LOOK</span>
@@ -868,6 +871,7 @@ export default function App() {
   const [nearVehicle, setNearVehicle] = useState(false);
   const interactionRef = useRef(false);
   const cameraYawRef = useRef(0);
+  const cameraPitchRef = useRef(0);
 
   const setKey = useCallback((key: InputKey, value: boolean) => {
     inputRef.current[key] = value;
@@ -972,7 +976,7 @@ export default function App() {
         />
         <Suspense fallback={null}>
           <CityWorld missionTarget={activeMission} />
-          <DrivingScene inputRef={inputRef} interactionRef={interactionRef} cameraYawRef={cameraYawRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} onGameStatus={gameStatusUpdate} onSaveSnapshot={saveSnapshotUpdate} initialVehicle={saveData.vehicle} initialPlayer={saveData.player} initialMode={saveData.mode} missionTarget={activeMission} paused={paused} />
+          <DrivingScene inputRef={inputRef} interactionRef={interactionRef} cameraYawRef={cameraYawRef} cameraPitchRef={cameraPitchRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} onGameStatus={gameStatusUpdate} onSaveSnapshot={saveSnapshotUpdate} initialVehicle={saveData.vehicle} initialPlayer={saveData.player} initialMode={saveData.mode} missionTarget={activeMission} paused={paused} />
         </Suspense>
       </Canvas>
 
@@ -1018,7 +1022,10 @@ export default function App() {
       ) : (
         <div className="foot-controls-layer" aria-label="On-foot controls">
           <MoveStick onMove={updateFootStick} />
-          <LookPad onLook={(deltaX) => { cameraYawRef.current += deltaX * 0.006; }} />
+          <LookPad onLook={(deltaX, deltaY) => {
+            cameraYawRef.current += deltaX * 0.006;
+            cameraPitchRef.current = Math.max(-0.45, Math.min(0.5, cameraPitchRef.current - deltaY * 0.0045));
+          }} />
           <div className="foot-actions">
             <HoldButton label="Jump" icon="↟" className="foot-action-button" onDown={() => setKey("handbrake", true)} onUp={() => setKey("handbrake", false)} />
             <HoldButton label="Run" icon="»" className="foot-action-button run-button" onDown={() => setKey("sprint", true)} onUp={() => setKey("sprint", false)} />
