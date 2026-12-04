@@ -83,6 +83,16 @@ export function writeGameSave(save: GameSave, storage?: SaveStorage): boolean {
     return false;
   }
 }
+export function saveActiveLocation(
+  save: GameSave,
+  activeLocation: SavedLocation,
+  mode: SaveMode
+): GameSave {
+  const location = cleanLocation(activeLocation);
+  return mode === "driving"
+    ? { ...save, vehicle: location, mode }
+    : { ...save, player: location, mode };
+}
 export function completeMission(save: GameSave, missionId: string, reward: number): GameSave {
   if (save.completedMissions.includes(missionId)) return save;
   const safeReward = Number.isFinite(reward) ? Math.max(0, Math.floor(reward)) : 0;
