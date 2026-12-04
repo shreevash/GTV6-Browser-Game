@@ -31,9 +31,10 @@ The initial foundation includes:
 - Smooth acceleration, speed-sensitive steering, braking, explicit reverse and automatic gear indication.
 - Keyboard driving and a mobile steering/pedal control layout.
 - A first-drive objective and responsive HUD.
-- Unit tests for the vehicle handling model and GitHub Actions checks.
+- Basic vehicle collision against the current building footprints and a shoreline barrier with a pier access opening.
+- Unit tests for vehicle handling, building collision and shoreline access, run by GitHub Actions.
 
-This is a first driving slice, not a claim that the full open world is complete.
+This is a first driving slice, not a claim that the full open world is complete. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
 
 ## Run locally
 
