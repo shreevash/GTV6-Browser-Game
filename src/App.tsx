@@ -1,7 +1,7 @@
 import { Canvas, useFrame } from "@react-three/fiber";
-import { RoundedBox, Sky } from "@react-three/drei";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
   createDriveState,
   formatGear,
@@ -220,6 +220,8 @@ function CityWorld() {
 
 function VehicleModel({ speedRef }: { speedRef: MutableRefObject<number> }) {
   const wheelRefs = useRef<THREE.Group[]>([]);
+  const bodyGeometry = useMemo(() => new RoundedBoxGeometry(2.05, 0.66, 4.35, 4, 0.16), []);
+  const cabinGeometry = useMemo(() => new RoundedBoxGeometry(1.72, 0.66, 2.15, 4, 0.2), []);
   useFrame((_, delta) => {
     const rotation = speedRef.current * delta * 0.9;
     wheelRefs.current.forEach((wheel) => { wheel.rotation.x += rotation; });
@@ -227,12 +229,12 @@ function VehicleModel({ speedRef }: { speedRef: MutableRefObject<number> }) {
 
   return (
     <group>
-      <RoundedBox args={[2.05, 0.66, 4.35]} radius={0.16} smoothness={4} position={[0, 0.72, 0]} castShadow receiveShadow>
+      <mesh geometry={bodyGeometry} position={[0, 0.72, 0]} castShadow receiveShadow>
         <meshStandardMaterial color="#b84d3c" metalness={0.55} roughness={0.3} />
-      </RoundedBox>
-      <RoundedBox args={[1.72, 0.66, 2.15]} radius={0.2} smoothness={4} position={[0, 1.28, -0.2]} castShadow>
+      </mesh>
+      <mesh geometry={cabinGeometry} position={[0, 1.28, -0.2]} castShadow>
         <meshPhysicalMaterial color="#253d4b" metalness={0.45} roughness={0.22} clearcoat={0.9} />
-      </RoundedBox>
+      </mesh>
       <mesh position={[0, 1.29, 0.9]} rotation={[0.15, 0, 0]}>
         <boxGeometry args={[1.56, 0.5, 0.045]} />
         <meshPhysicalMaterial color="#a9c5d1" metalness={0.25} roughness={0.16} transparent opacity={0.62} />
@@ -443,7 +445,6 @@ export default function App() {
           shadow-camera-top={100}
           shadow-camera-bottom={-100}
         />
-        <Sky sunPosition={[70, 35, -80]} turbidity={7} rayleigh={1.2} />
         <Suspense fallback={null}>
           <CityWorld />
           <DrivingScene inputRef={inputRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} paused={paused} />
