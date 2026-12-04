@@ -1,0 +1,504 @@
+import { Canvas, useFrame } from "@react-three/fiber";
+import { RoundedBox, Sky } from "@react-three/drei";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import {
+  createDriveState,
+  formatGear,
+  STANDARD_COUPE,
+  stepDrive,
+  type DriveInput,
+  type DriveState
+} from "./game/drive";
+
+type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake";
+type InputMap = Record<InputKey, boolean>;
+
+const emptyInput = (): InputMap => ({
+  throttle: false,
+  brake: false,
+  reverse: false,
+  steerLeft: false,
+  steerRight: false,
+  handbrake: false
+});
+
+function Building({ x, z, width, depth, height, color, seed }: {
+  x: number; z: number; width: number; depth: number; height: number; color: string; seed: number;
+}) {
+  const windows = useMemo(() => {
+    const result: { x: number; y: number; z: number; w: number; h: number }[] = [];
+    const columns = Math.max(2, Math.floor(width / 1.8));
+    const rows = Math.max(2, Math.floor(height / 2.4));
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        result.push({
+          x: -width / 2 + (col + 0.5) * width / columns,
+          y: 1.3 + row * 2.15,
+          z: depth / 2 + 0.012,
+          w: Math.min(0.82, width / columns * 0.48),
+          h: 1.1
+        });
+      }
+    }
+    return result;
+  }, [width, depth, height]);
+
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[width, height, depth]} />
+        <meshStandardMaterial color={color} roughness={0.88} />
+      </mesh>
+      <mesh position={[0, height + 0.12, 0]} castShadow>
+        <boxGeometry args={[width + 0.24, 0.24, depth + 0.24]} />
+        <meshStandardMaterial color="#353b42" roughness={0.9} />
+      </mesh>
+      {windows.map((window, index) => (
+        <mesh key={index} position={[window.x, window.y, window.z]}>
+          <boxGeometry args={[window.w, window.h, 0.035]} />
+          <meshStandardMaterial
+            color={seed % 3 === 0 ? "#a8c6d3" : "#7899a8"}
+            metalness={0.22}
+            roughness={0.28}
+            emissive="#253d49"
+            emissiveIntensity={0.12}
+          />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.1, depth / 2 + 0.025]}>
+        <boxGeometry args={[Math.min(1.5, width * 0.22), 2.05, 0.06]} />
+        <meshStandardMaterial color="#303a40" roughness={0.45} />
+      </mesh>
+      <mesh position={[0, height * 0.42, -depth / 2 - 0.018]}>
+        <boxGeometry args={[width * 0.72, Math.max(1, height * 0.55), 0.04]} />
+        <meshStandardMaterial color="#82949a" roughness={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
+function Tree({ x, z, scale = 1 }: { x: number; z: number; scale?: number }) {
+  return (
+    <group position={[x, 0, z]} scale={scale}>
+      <mesh position={[0, 1.2, 0]} castShadow>
+        <cylinderGeometry args={[0.2, 0.34, 2.4, 8]} />
+        <meshStandardMaterial color="#65503b" roughness={1} />
+      </mesh>
+      <mesh position={[0, 3.0, 0]} castShadow>
+        <icosahedronGeometry args={[1.45, 1]} />
+        <meshStandardMaterial color="#356c4b" roughness={0.92} />
+      </mesh>
+      <mesh position={[0.62, 2.7, 0.1]} castShadow>
+        <icosahedronGeometry args={[0.86, 1]} />
+        <meshStandardMaterial color="#477f54" roughness={0.92} />
+      </mesh>
+      <mesh position={[-0.58, 2.82, -0.12]} castShadow>
+        <icosahedronGeometry args={[0.92, 1]} />
+        <meshStandardMaterial color="#2e6244" roughness={0.92} />
+      </mesh>
+    </group>
+  );
+}
+
+function CityWorld({ onReachPier }: { onReachPier: () => void }) {
+  const buildings = useMemo(() => {
+    const rows = [-42, -27, -12, 10, 26, 42];
+    const palette = ["#c8b7a0", "#aeb9bd", "#d5c5ad", "#8f9da2", "#c0a58d", "#9eabb1"];
+    return rows.flatMap((z, row) => [-24, -13, 13, 24].map((x, col) => ({
+      x, z: z + (col % 2 ? 3 : 0),
+      width: 8 + ((row + col) % 3) * 1.8,
+      depth: 8 + ((row * 2 + col) % 3) * 1.2,
+      height: 9 + ((row * 7 + col * 11) % 5) * 3.4,
+      color: palette[(row + col) % palette.length],
+      seed: row * 7 + col
+    })));
+  }, []);
+
+  const trees = useMemo(() => {
+    const result: { x: number; z: number; scale: number }[] = [];
+    for (let i = 0; i < 18; i++) {
+      result.push({ x: -44 + (i % 6) * 3.5, z: -48 + Math.floor(i / 6) * 7, scale: 0.85 + (i % 4) * 0.12 });
+    }
+    for (let i = 0; i < 15; i++) {
+      result.push({ x: 18 + (i % 5) * 4, z: 55 + Math.floor(i / 5) * 5, scale: 0.9 + (i % 3) * 0.16 });
+    }
+    return result;
+  }, []);
+
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.14, 0]} receiveShadow>
+        <planeGeometry args={[240, 260]} />
+        <meshStandardMaterial color="#68786c" roughness={1} />
+      </mesh>
+
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow>
+        <planeGeometry args={[14, 230]} />
+        <meshStandardMaterial color="#343b40" roughness={0.96} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-18, 0.006, 0]} receiveShadow>
+        <planeGeometry args={[2.2, 230]} />
+        <meshStandardMaterial color="#a9a79a" roughness={1} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[18, 0.006, 0]} receiveShadow>
+        <planeGeometry args={[2.2, 230]} />
+        <meshStandardMaterial color="#a9a79a" roughness={1} />
+      </mesh>
+
+      {[-52, 0, 52].map((z) => (
+        <group key={z} position={[0, 0.012, z]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[240, 12]} />
+            <meshStandardMaterial color="#343b40" roughness={0.96} />
+          </mesh>
+          {Array.from({ length: 13 }, (_, i) => (
+            <mesh key={i} position={[-90 + i * 15, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[7, 0.18]} />
+              <meshBasicMaterial color="#d6d1b9" />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
+      {Array.from({ length: 29 }, (_, i) => (
+        <mesh key={i} position={[0, 0.02, -105 + i * 7.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.16, 2.6]} />
+          <meshBasicMaterial color="#e4d9b8" />
+        </mesh>
+      ))}
+
+      {buildings.map((building) => <Building key={building.seed} {...building} />)}
+      {trees.map((tree, index) => <Tree key={index} {...tree} />)}
+
+      <mesh position={[62, -0.45, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[54, 260]} />
+        <meshStandardMaterial color="#246a83" roughness={0.28} metalness={0.18} />
+      </mesh>
+      <mesh position={[38, 0.02, 0]}>
+        <boxGeometry args={[10, 0.22, 230]} />
+        <meshStandardMaterial color="#c3b49b" roughness={0.9} />
+      </mesh>
+      <group position={[50, 0.12, 76]}>
+        <mesh position={[0, 0, 0]}>
+          <boxGeometry args={[24, 0.3, 3]} />
+          <meshStandardMaterial color="#8c7961" roughness={0.9} />
+        </mesh>
+        {[-9, -3, 3, 9].map((x) => (
+          <mesh key={x} position={[x, 1.5, 0]}>
+            <cylinderGeometry args={[0.13, 0.13, 3, 8]} />
+            <meshStandardMaterial color="#78634e" />
+          </mesh>
+        ))}
+      </group>
+
+      <mesh position={[0, 0.05, 80]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[5.5, 7.2, 48]} />
+        <meshBasicMaterial color="#e8c77a" side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0.2, 80]}>
+        <cylinderGeometry args={[0.25, 0.25, 2.8, 10]} />
+        <meshStandardMaterial color="#d8b46d" emissive="#c58b35" emissiveIntensity={0.3} />
+      </mesh>
+      <pointLight position={[0, 3, 80]} color="#f2c87b" intensity={3} distance={18} />
+
+      <mesh position={[0, 0.08, 0]}>
+        <boxGeometry args={[0.16, 0.03, 230]} />
+        <meshBasicMaterial color="#e4d9b8" />
+      </mesh>
+      <mesh position={[0, 0.1, 80]}>
+        <sphereGeometry args={[0.001]} />
+        <meshBasicMaterial />
+      </mesh>
+    </group>
+  );
+}
+
+function VehicleModel({ speedRef }: { speedRef: React.MutableRefObject<number> }) {
+  const wheelRefs = useRef<THREE.Group[]>([]);
+  useFrame((_, delta) => {
+    const rotation = speedRef.current * delta * 0.9;
+    wheelRefs.current.forEach((wheel) => { wheel.rotation.x += rotation; });
+  });
+
+  return (
+    <group>
+      <RoundedBox args={[2.05, 0.66, 4.35]} radius={0.16} smoothness={4} position={[0, 0.72, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#b84d3c" metalness={0.55} roughness={0.3} />
+      </RoundedBox>
+      <RoundedBox args={[1.72, 0.66, 2.15]} radius={0.2} smoothness={4} position={[0, 1.28, -0.2]} castShadow>
+        <meshPhysicalMaterial color="#253d4b" metalness={0.45} roughness={0.22} clearcoat={0.9} />
+      </RoundedBox>
+      <mesh position={[0, 1.29, 0.9]} rotation={[0.15, 0, 0]}>
+        <boxGeometry args={[1.56, 0.5, 0.045]} />
+        <meshPhysicalMaterial color="#a9c5d1" metalness={0.25} roughness={0.16} transparent opacity={0.62} />
+      </mesh>
+      <mesh position={[0, 1.28, -1.28]} rotation={[-0.15, 0, 0]}>
+        <boxGeometry args={[1.55, 0.48, 0.045]} />
+        <meshPhysicalMaterial color="#a9c5d1" metalness={0.25} roughness={0.16} transparent opacity={0.62} />
+      </mesh>
+      {[-0.76, 0.76].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0.87, 2.18]}>
+            <boxGeometry args={[0.42, 0.18, 0.06]} />
+            <meshStandardMaterial color="#fff1c5" emissive="#ffe7a0" emissiveIntensity={0.7} />
+          </mesh>
+          <mesh position={[x, 0.85, -2.18]}>
+            <boxGeometry args={[0.38, 0.18, 0.06]} />
+            <meshStandardMaterial color="#7f201d" emissive="#e13227" emissiveIntensity={0.35} />
+          </mesh>
+        </group>
+      ))}
+      {[-1, 1].map((side) => [1.35, -1.35].map((z) => (
+        <group
+          key={side + ":" + z}
+          ref={(element) => {
+            if (element) wheelRefs.current.push(element);
+          }}
+          position={[side * 1.02, 0.42, z]}
+        >
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.43, 0.43, 0.24, 18]} />
+            <meshStandardMaterial color="#161b20" roughness={0.92} />
+          </mesh>
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.22, 0.22, 0.255, 14]} />
+            <meshStandardMaterial color="#aeb6ba" metalness={0.78} roughness={0.28} />
+          </mesh>
+        </group>
+      )))}
+      <mesh position={[0, 0.35, 0]}>
+        <boxGeometry args={[1.55, 0.1, 3.7]} />
+        <meshStandardMaterial color="#22282c" roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
+function DrivingScene({
+  inputRef,
+  onTelemetry,
+  onMissionComplete
+}: {
+  inputRef: React.MutableRefObject<InputMap>;
+  onTelemetry: (state: DriveState) => void;
+  onMissionComplete: () => void;
+}) {
+  const vehicle = useRef<THREE.Group>(null);
+  const state = useRef<DriveState>(createDriveState());
+  const speedRef = useRef(0);
+  const frameCounter = useRef(0);
+  const completed = useRef(false);
+
+  useFrame(({ camera }, delta) => {
+    const keys = inputRef.current;
+    const input: DriveInput = {
+      throttle: keys.throttle ? 1 : 0,
+      brake: keys.brake ? 1 : 0,
+      reverse: keys.reverse,
+      steer: (keys.steerRight ? 1 : 0) - (keys.steerLeft ? 1 : 0),
+      handbrake: keys.handbrake
+    };
+    state.current = stepDrive(state.current, input, delta, STANDARD_COUPE);
+    speedRef.current = state.current.speed;
+
+    if (vehicle.current) {
+      vehicle.current.position.set(state.current.x, 0, state.current.z);
+      vehicle.current.rotation.y = state.current.heading;
+    }
+
+    const forward = new THREE.Vector3(Math.sin(state.current.heading), 0, Math.cos(state.current.heading));
+    const target = new THREE.Vector3(state.current.x, 2.2, state.current.z);
+    const desiredCamera = target.clone()
+      .addScaledVector(forward, -9.5)
+      .add(new THREE.Vector3(0, 5.2, 0));
+    camera.position.lerp(desiredCamera, 1 - Math.exp(-4.4 * Math.min(delta, 0.05)));
+    camera.lookAt(target.clone().addScaledVector(forward, 3.2));
+
+    if (!completed.current && Math.hypot(state.current.x, state.current.z - 80) < 8) {
+      completed.current = true;
+      onMissionComplete();
+    }
+
+    frameCounter.current += 1;
+    if (frameCounter.current % 8 === 0) onTelemetry({ ...state.current });
+  });
+
+  return (
+    <group ref={vehicle}>
+      <VehicleModel speedRef={speedRef} />
+    </group>
+  );
+}
+
+function HoldButton({
+  label, icon, active, onDown, onUp, className = ""
+}: {
+  label: string; icon: string; active?: boolean; onDown: () => void; onUp: () => void; className?: string;
+}) {
+  return (
+    <button
+      className={`control-button ${className} ${active ? "is-active" : ""}`}
+      aria-label={label}
+      onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); onDown(); }}
+      onPointerUp={(event) => { event.preventDefault(); onUp(); }}
+      onPointerCancel={onUp}
+      onLostPointerCapture={onUp}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <span>{icon}</span>
+      <small>{label}</small>
+    </button>
+  );
+}
+
+export default function App() {
+  const inputRef = useRef<InputMap>(emptyInput());
+  const [telemetry, setTelemetry] = useState<DriveState>(createDriveState());
+  const [missionComplete, setMissionComplete] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+
+  const setKey = useCallback((key: InputKey, value: boolean) => {
+    inputRef.current[key] = value;
+  }, []);
+
+  useEffect(() => {
+    const keyMap: Record<string, InputKey | undefined> = {
+      KeyW: "throttle", ArrowUp: "throttle",
+      KeyS: "brake", ArrowDown: "brake",
+      KeyA: "steerLeft", ArrowLeft: "steerLeft",
+      KeyD: "steerRight", ArrowRight: "steerRight",
+      Space: "handbrake"
+    };
+    const down = (event: KeyboardEvent) => {
+      const key = keyMap[event.code];
+      if (key) {
+        event.preventDefault();
+        inputRef.current[key] = true;
+      }
+      if (event.code === "KeyR") inputRef.current.reverse = true;
+      if (event.code === "Escape") setPaused((value) => !value);
+    };
+    const up = (event: KeyboardEvent) => {
+      const key = keyMap[event.code];
+      if (key) {
+        event.preventDefault();
+        inputRef.current[key] = false;
+      }
+      if (event.code === "KeyR") inputRef.current.reverse = false;
+    };
+    const clear = () => { inputRef.current = emptyInput(); };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", clear);
+    };
+  }, []);
+
+  const telemetryUpdate = useCallback((next: DriveState) => setTelemetry(next), []);
+  const missionUpdate = useCallback(() => setMissionComplete(true), []);
+
+  const speedKmh = Math.round(Math.abs(telemetry.speed) * 3.6);
+  const gearLabel = formatGear(telemetry.gear);
+
+  return (
+    <main className="game-shell">
+      <Canvas
+        shadows
+        dpr={[1, 1.5]}
+        camera={{ position: [0, 7, -10], fov: 58, near: 0.1, far: 420 }}
+        gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+        onCreated={({ gl }) => {
+          gl.outputColorSpace = THREE.SRGBColorSpace;
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.05;
+        }}
+      >
+        <color attach="background" args={["#9ebdca"]} />
+        <fog attach="fog" args={["#9ebdca", 105, 245]} />
+        <ambientLight intensity={0.75} />
+        <directionalLight
+          position={[-35, 65, -25]}
+          intensity={2.15}
+          castShadow
+          shadow-mapSize-width={1024}
+          shadow-mapSize-height={1024}
+          shadow-camera-left={-100}
+          shadow-camera-right={100}
+          shadow-camera-top={100}
+          shadow-camera-bottom={-100}
+        />
+        <Sky sunPosition={[70, 35, -80]} turbidity={7} rayleigh={1.2} />
+        <Suspense fallback={null}>
+          <CityWorld onReachPier={missionUpdate} />
+          <DrivingScene inputRef={inputRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} />
+        </Suspense>
+      </Canvas>
+
+      <header className="top-hud">
+        <div className="brand-lockup">
+          <span className="brand-mark">G</span>
+          <div><strong>GTV6</strong><small>AURELIA BAY</small></div>
+        </div>
+        <div className="district-pill"><span className="live-dot" /> MERIDIAN CORE</div>
+        <button className="icon-button" onClick={() => setPaused((value) => !value)} aria-label="Pause game">Ⅱ</button>
+      </header>
+
+      <section className="mission-card">
+        <div className="mission-kicker">FIRST DRIVE <span>01 / 05</span></div>
+        <strong>{missionComplete ? "Pier reached" : "A new horizon"}</strong>
+        <p>{missionComplete ? "You made it to Sunline Pier. The coast is yours to explore." : "Take a relaxed drive to the Sunline Pier and discover the coast."}</p>
+        <div className="mission-progress"><i style={{ width: missionComplete ? "100%" : `${Math.min(96, Math.max(0, (telemetry.z / 80) * 100))}%` }} /></div>
+      </section>
+
+      <section className="vehicle-hud">
+        <div className="speed-readout"><strong>{speedKmh}</strong><span>KM/H</span></div>
+        <div className="gear-readout"><small>GEAR</small><strong>{gearLabel}</strong></div>
+        <div className="rpm-meter"><div className="rpm-track"><i style={{ width: `${Math.min(100, (telemetry.rpm / 6200) * 100)}%` }} /></div><small>RPM</small></div>
+      </section>
+
+      <div className="controls-layer" aria-label="Driving controls">
+        <div className="steering-controls">
+          <HoldButton label="Left" icon="◀" onDown={() => setKey("steerLeft", true)} onUp={() => setKey("steerLeft", false)} />
+          <HoldButton label="Right" icon="▶" onDown={() => setKey("steerRight", true)} onUp={() => setKey("steerRight", false)} />
+        </div>
+        <div className="pedal-controls">
+          <HoldButton label="Brake" icon="Ⅱ" className="brake-pedal" onDown={() => setKey("brake", true)} onUp={() => setKey("brake", false)} />
+          <HoldButton label="Reverse" icon="R" className="reverse-pedal" onDown={() => setKey("reverse", true)} onUp={() => setKey("reverse", false)} />
+          <HoldButton label="Accelerate" icon="▲" className="accelerator-pedal" onDown={() => setKey("throttle", true)} onUp={() => setKey("throttle", false)} />
+        </div>
+      </div>
+
+      <footer className="bottom-hud">
+        <span><i className="keycap">WASD</i> DRIVE <i className="keycap">SPACE</i> HANDBRAKE</span>
+        <button onClick={() => setShowHelp((value) => !value)}>CONTROLS ?</button>
+      </footer>
+
+      {showHelp && (
+        <div className="help-panel">
+          <button className="panel-close" onClick={() => setShowHelp(false)}>×</button>
+          <strong>Driving controls</strong>
+          <p>W / ↑ accelerate · S / ↓ brake · R reverse · A/D or ←/→ steer · Space handbrake.</p>
+          <p>Automatic gears change with road speed. Reverse engages only when requested and the car has slowed.</p>
+        </div>
+      )}
+
+      {paused && (
+        <div className="pause-overlay">
+          <div className="pause-card">
+            <span className="eyebrow">AURELIA BAY</span>
+            <h1>Paused</h1>
+            <p>Your drive is waiting.</p>
+            <button className="resume-button" onClick={() => setPaused(false)}>RESUME DRIVE</button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
