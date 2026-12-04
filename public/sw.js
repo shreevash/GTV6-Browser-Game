@@ -26,20 +26,21 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request).then(async (cached) => {
       if (cached) return cached;
-      return fetch(request).then((response) => {
+      try {
+        const response = await fetch(request);
         if (response.ok && response.type === "basic") {
-          const copy = response.clone();
-          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
         }
         return response;
-      }).catch(async () => {
+      } catch {
         if (request.mode === "navigate") {
           return (await caches.match(BASE_PATH + "index.html")) || Response.error();
         }
         return Response.error();
-      });
+      }
     })
   );
 });
