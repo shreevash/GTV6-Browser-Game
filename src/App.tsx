@@ -1,6 +1,6 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { RoundedBox, Sky } from "@react-three/drei";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import {
   createDriveState,
@@ -101,7 +101,7 @@ function Tree({ x, z, scale = 1 }: { x: number; z: number; scale?: number }) {
   );
 }
 
-function CityWorld({ onReachPier }: { onReachPier: () => void }) {
+function CityWorld() {
   const buildings = useMemo(() => {
     const rows = [-42, -27, -12, 10, 26, 42];
     const palette = ["#c8b7a0", "#aeb9bd", "#d5c5ad", "#8f9da2", "#c0a58d", "#9eabb1"];
@@ -214,7 +214,7 @@ function CityWorld({ onReachPier }: { onReachPier: () => void }) {
   );
 }
 
-function VehicleModel({ speedRef }: { speedRef: React.MutableRefObject<number> }) {
+function VehicleModel({ speedRef }: { speedRef: MutableRefObject<number> }) {
   const wheelRefs = useRef<THREE.Group[]>([]);
   useFrame((_, delta) => {
     const rotation = speedRef.current * delta * 0.9;
@@ -249,12 +249,10 @@ function VehicleModel({ speedRef }: { speedRef: React.MutableRefObject<number> }
           </mesh>
         </group>
       ))}
-      {[-1, 1].map((side) => [1.35, -1.35].map((z) => (
+      {[-1, 1].flatMap((side) => [1.35, -1.35].map((z) => ({ side, z }))).map(({ side, z }, index) => (
         <group
           key={side + ":" + z}
-          ref={(element) => {
-            if (element) wheelRefs.current.push(element);
-          }}
+          ref={(element) => { wheelRefs.current[index] = element; }}
           position={[side * 1.02, 0.42, z]}
         >
           <mesh rotation={[0, 0, Math.PI / 2]}>
@@ -280,7 +278,7 @@ function DrivingScene({
   onTelemetry,
   onMissionComplete
 }: {
-  inputRef: React.MutableRefObject<InputMap>;
+  inputRef: MutableRefObject<InputMap>;
   onTelemetry: (state: DriveState) => void;
   onMissionComplete: () => void;
 }) {
@@ -401,7 +399,7 @@ export default function App() {
     };
   }, []);
 
-  const telemetryUpdate = useCallback((next: DriveState) => setTelemetry(next), []);
+  useEffect(() => {\n    if (paused) inputRef.current = emptyInput();\n  }, [paused]);\n\n  const telemetryUpdate = useCallback((next: DriveState) => setTelemetry(next), []);
   const missionUpdate = useCallback(() => setMissionComplete(true), []);
 
   const speedKmh = Math.round(Math.abs(telemetry.speed) * 3.6);
@@ -436,8 +434,8 @@ export default function App() {
         />
         <Sky sunPosition={[70, 35, -80]} turbidity={7} rayleigh={1.2} />
         <Suspense fallback={null}>
-          <CityWorld onReachPier={missionUpdate} />
-          <DrivingScene inputRef={inputRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} />
+          <CityWorld />
+          <DrivingScene inputRef={inputRef} onTelemetry={telemetryUpdate} onMissionComplete={missionUpdate} paused={paused} />
         </Suspense>
       </Canvas>
 
