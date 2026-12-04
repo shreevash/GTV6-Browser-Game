@@ -1,0 +1,3 @@
+asset_id,asset_name,source_url,creator,license,attribution_required,modifications,local_path,status
+PROC-CITY-001,Procedural Aurelia Bay blockout,Original generated in project,GTV6 contributors,MIT,false,Generated in source,src/App.tsx,placeholder
+PROC-CAR-001,Original starter coupe geometry,Original generated in project,GTV6 contributors,MIT,false,Generated in source,src/App.tsx,placeholder
