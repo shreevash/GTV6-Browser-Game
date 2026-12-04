@@ -1,0 +1,55 @@
+# GTV6 Production Roadmap
+
+Status labels: Planned, In progress, Implemented, Automated checks passed, Device verified, Accepted.
+
+## M0 — Repository foundation
+- [x] React/TypeScript/Vite/R3F foundation
+- [x] Project licence and third-party notice register
+- [x] CI workflow for typecheck, unit tests and production build
+- [x] GitHub Pages deployment workflow
+- [ ] Confirm first CI run and deployment settings
+
+## M1 — Driving vertical slice
+- [x] Procedural starter coastal boulevard, buildings, trees, water and pier landmark
+- [x] Starter coupe model and chase camera
+- [x] Smooth acceleration, brake, reverse and automatic gear model
+- [x] Desktop keyboard and touch steering/pedal HUD
+- [x] First-drive objective
+- [x] Unit tests for drive logic
+- [ ] Browser screenshot and interaction smoke tests
+- [ ] Tune handling against repeatable test route
+
+## M2 — Player exploration
+- [ ] On-foot controller, camera, jump and interaction
+- [ ] Independent on-foot touch joystick and look zone
+- [ ] Enter/exit vehicle with safe placement
+- [ ] Basic animation states and save data
+
+## M3 — Vehicle and world foundation
+- [ ] Rapier collision integration and suspension approach
+- [ ] Vehicle test route: straight, corners, slope, rough patch, bridge and parking
+- [ ] Reusable vehicle classes and garage
+- [ ] Road graph and district connection map
+- [ ] World-cell streaming and LOD
+
+## M4 — Living city
+- [ ] Traffic lane following and intersections
+- [ ] Pedestrian route graph and bounded activity radius
+- [ ] Shops, garages and selected interiors
+- [ ] Day/night, weather and ambient audio
+
+## M5 — Missions and progression
+- [ ] Data-driven delivery and passenger missions
+- [ ] Five-chapter original story
+- [ ] Credits, collectibles, vehicle unlocks and home-base upgrades
+- [ ] Map, objective tracking and save/load
+
+## M6 — Content, performance and release
+- [ ] Licensed, optimised character/vehicle/environment GLB assets
+- [ ] PC and Phone graphics presets plus manual settings
+- [ ] Browser cross-engine tests and mobile emulation
+- [ ] Performance profiling and memory budget
+- [ ] Android real-device acceptance pass
+- [ ] Production deployment and release notes
+
+A milestone is not complete merely because files exist. Record the checks that actually ran and keep physical-device results separate from emulator/browser-emulation results.
