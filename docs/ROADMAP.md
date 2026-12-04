@@ -39,7 +39,8 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 
 ## M4 — Living city
 - [x] Basic two-way boulevard traffic with same-lane following and player proximity slowdown
-- [ ] Full road graph, junctions and signal behaviour
+- [x] Three timed boulevard intersections with visible opposing traffic signals and red-light stopping
+- [ ] Full road graph, junctions and pedestrian signal behaviour
 - [ ] Pedestrian route graph and bounded activity radius
 - [ ] Shops, garages and selected interiors
 - [ ] Day/night, weather and ambient audio
