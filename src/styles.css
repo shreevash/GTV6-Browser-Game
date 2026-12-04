@@ -1,0 +1,104 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap");
+
+:root {
+  font-family: "DM Sans", system-ui, sans-serif;
+  color: #f5f5f2;
+  background: #08131d;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --panel: rgba(8, 19, 29, 0.76);
+  --line: rgba(255,255,255,0.16);
+  --muted: rgba(245,245,242,0.64);
+  --accent: #e5b96c;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { overscroll-behavior: none; }
+button { font: inherit; color: inherit; }
+.game-shell { position: relative; width: 100%; height: 100%; min-height: 100svh; overflow: hidden; background: #9ebdca; touch-action: none; user-select: none; }
+.game-shell canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.top-hud { position: absolute; top: max(18px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 16px; pointer-events: none; }
+.brand-lockup { display: flex; align-items: center; gap: 10px; text-shadow: 0 2px 14px #16232b; }
+.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgba(255,255,255,.6); border-radius: 12px; background: rgba(8,19,29,.62); font: 800 25px "Barlow Condensed", sans-serif; color: var(--accent); }
+.brand-lockup strong { display: block; font: 800 22px "Barlow Condensed", sans-serif; letter-spacing: .12em; line-height: 1; }
+.brand-lockup small { display: block; margin-top: 3px; font-size: 9px; letter-spacing: .2em; color: rgba(255,255,255,.75); }
+.district-pill { margin: 0 auto; padding: 9px 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); backdrop-filter: blur(14px); font-size: 10px; letter-spacing: .16em; }
+.live-dot { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: #7ad49b; box-shadow: 0 0 10px #7ad49b; vertical-align: 1px; }
+.icon-button { pointer-events: auto; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 18px; cursor: pointer; }
+
+.mission-card { position: absolute; top: 88px; left: max(20px, env(safe-area-inset-left)); width: min(310px, calc(100vw - 40px)); padding: 15px 17px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+.mission-kicker { display: flex; justify-content: space-between; color: var(--accent); font: 700 10px "Barlow Condensed", sans-serif; letter-spacing: .18em; }
+.mission-kicker span { color: var(--muted); }
+.mission-card strong { display: block; margin-top: 6px; font: 700 21px "Barlow Condensed", sans-serif; letter-spacing: .03em; }
+.mission-card p { margin: 4px 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.mission-progress { height: 3px; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,.15); }
+.mission-progress i { display: block; height: 100%; background: var(--accent); transition: width .2s linear; }
+
+.vehicle-hud { position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: 112px; display: flex; align-items: end; gap: 17px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); backdrop-filter: blur(14px); }
+.speed-readout { display: flex; align-items: baseline; gap: 5px; }
+.speed-readout strong { font: 700 42px/.85 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+.speed-readout span, .gear-readout small, .rpm-meter small { color: var(--muted); font-size: 9px; letter-spacing: .14em; }
+.gear-readout { display: flex; flex-direction: column; gap: 3px; }
+.gear-readout strong { font: 700 24px "Barlow Condensed", sans-serif; color: var(--accent); }
+.rpm-meter { width: 76px; }
+.rpm-track { height: 4px; margin: 0 0 6px; overflow: hidden; border-radius: 5px; background: rgba(255,255,255,.2); }
+.rpm-track i { display: block; height: 100%; background: #e5b96c; transition: width .12s linear; }
+
+.controls-layer { position: absolute; left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); bottom: max(70px, calc(env(safe-area-inset-bottom) + 58px)); display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
+.steering-controls, .pedal-controls { display: flex; align-items: end; gap: 10px; pointer-events: auto; }
+.control-button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; width: 64px; height: 64px; border: 1px solid rgba(255,255,255,.28); border-radius: 17px; background: rgba(8,19,29,.62); box-shadow: 0 6px 18px rgba(0,0,0,.18); backdrop-filter: blur(12px); touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.control-button span { font: 700 23px "Barlow Condensed", sans-serif; }
+.control-button small { font-size: 8px; letter-spacing: .08em; color: rgba(255,255,255,.7); }
+.control-button.is-active { background: rgba(229,185,108,.35); border-color: var(--accent); transform: translateY(1px); }
+.brake-pedal { width: 60px; height: 70px; }
+.reverse-pedal { width: 56px; height: 60px; }
+.accelerator-pedal { width: 72px; height: 84px; border-color: rgba(229,185,108,.72); background: rgba(111,78,36,.72); }
+.accelerator-pedal span { color: #ffe1a8; font-size: 29px; }
+
+.bottom-hud { position: absolute; left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; color: rgba(255,255,255,.78); font-size: 9px; letter-spacing: .13em; pointer-events: none; }
+.bottom-hud button { pointer-events: auto; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--panel); font-size: 9px; letter-spacing: .12em; cursor: pointer; }
+.keycap { display: inline-block; margin: 0 5px; padding: 3px 5px; border: 1px solid rgba(255,255,255,.3); border-radius: 4px; font-style: normal; }
+
+.help-panel { position: absolute; right: 20px; bottom: 60px; width: min(320px, calc(100vw - 40px)); padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(8,19,29,.94); backdrop-filter: blur(16px); box-shadow: 0 16px 50px rgba(0,0,0,.3); }
+.help-panel strong { font: 700 19px "Barlow Condensed", sans-serif; }
+.help-panel p { color: var(--muted); font-size: 12px; line-height: 1.55; }
+.panel-close { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; font-size: 23px; cursor: pointer; }
+
+.pause-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(4,12,18,.58); backdrop-filter: blur(8px); }
+.pause-card { width: min(360px, calc(100vw - 40px)); padding: 32px; border: 1px solid var(--line); border-radius: 20px; background: rgba(8,19,29,.94); text-align: center; }
+.pause-card .eyebrow { color: var(--accent); font-size: 10px; letter-spacing: .2em; }
+.pause-card h1 { margin: 8px 0 4px; font: 700 42px "Barlow Condensed", sans-serif; }
+.pause-card p { color: var(--muted); font-size: 13px; }
+.resume-button { width: 100%; margin-top: 16px; padding: 13px; border: 0; border-radius: 10px; background: var(--accent); color: #17212a; font-weight: 800; letter-spacing: .1em; cursor: pointer; }
+
+@media (max-width: 700px) {
+  .top-hud { gap: 9px; }
+  .brand-mark { width: 35px; height: 35px; }
+  .brand-lockup strong { font-size: 19px; }
+  .district-pill { padding: 8px 10px; font-size: 8px; }
+  .mission-card { top: 74px; width: min(245px, calc(100vw - 40px)); padding: 11px 13px; }
+  .mission-card strong { font-size: 18px; }
+  .mission-card p { font-size: 10px; margin-bottom: 9px; }
+  .vehicle-hud { right: 18px; bottom: 190px; gap: 11px; padding: 10px 12px; }
+  .speed-readout strong { font-size: 34px; }
+  .rpm-meter { width: 55px; }
+  .controls-layer { bottom: max(60px, calc(env(safe-area-inset-bottom) + 54px)); }
+  .steering-controls, .pedal-controls { gap: 7px; }
+  .control-button { width: 54px; height: 56px; border-radius: 14px; }
+  .brake-pedal { width: 48px; height: 62px; }
+  .reverse-pedal { width: 46px; height: 54px; }
+  .accelerator-pedal { width: 58px; height: 76px; }
+  .bottom-hud { font-size: 8px; }
+}
+@media (max-width: 390px) {
+  .mission-card { width: 205px; }
+  .district-pill { display: none; }
+  .vehicle-hud { bottom: 176px; }
+  .control-button { width: 48px; height: 52px; }
+  .accelerator-pedal { width: 54px; height: 70px; }
+}
