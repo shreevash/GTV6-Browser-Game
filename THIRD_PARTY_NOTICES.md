@@ -3,7 +3,7 @@
 The runtime uses open-source packages with their own licences:
 - React and React DOM — MIT.
 - Three.js — MIT.
-- React Three Fiber and Drei — MIT.
+- React Three Fiber — MIT.
 - Rapier — Apache-2.0.
 - Vite and Vitest — MIT.
 - Playwright — Apache-2.0.
