@@ -26,7 +26,7 @@ The first playable slice begins with the Meridian Core boulevard and a route to 
 
 The initial foundation includes:
 - React 19 + TypeScript + Vite + Three.js + React Three Fiber.
-- A procedural coastal-city scene with roads, buildings, trees, waterfront and a pier landmark.
+- A procedural coastal-city scene with façade windows rendered as instanced geometry, richer rooflines/tree canopies, curb edges, zebra crossings, street furniture, waterfront and a pier landmark.
 - An original starter coupe and third-person chase camera.
 - Smooth acceleration, speed-sensitive steering, braking, explicit reverse and automatic gear indication.
 - Keyboard driving and a mobile steering/pedal control layout.
@@ -39,7 +39,7 @@ The initial foundation includes:
 - Production vendor chunking uses Vite/Rolldown code-splitting groups. A lightweight start screen delays loading the 3D game module until the player enters Aurelia Bay.
 - PC and Phone graphics presets plus manual render-scale, dynamic-shadow and shadow-resolution controls are available and saved locally.
 
-This is an early driving and on-foot exploration slice, not a claim that the full open world is complete. The current player is a temporary procedural blockout rather than final realistic character art or a finished animation rig. Current local saves retain credits and completed mission IDs, not yet full vehicle/player world position or garage contents. Traffic is a lightweight boulevard prototype; signals, junction routing and pedestrians remain unfinished. Bundle splitting and lazy start-screen loading are verified by the production build, but real Android cold-load and frame-time measurements are still required. Phone preset lowers render scale and disables dynamic shadows/anti-aliasing by default. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
+This is an early driving and on-foot exploration slice, not a claim that the full open world is complete. The environment is still a procedural vertical-slice blockout and does not yet use final scanned/CC0 GLB assets. The current player is a temporary procedural blockout rather than final realistic character art or a finished animation rig. Current local saves retain credits and completed mission IDs, not yet full vehicle/player world position or garage contents. Traffic is a lightweight boulevard prototype; signals, junction routing and pedestrians remain unfinished. Bundle splitting and lazy start-screen loading are verified by the production build, but real Android cold-load and frame-time measurements are still required. Phone preset lowers render scale and disables dynamic shadows/anti-aliasing by default. Collision currently uses simplified rectangular building footprints; it is a gameplay boundary system, not final physics or detailed mesh collision.
 
 ## Run locally
 

@@ -34,53 +34,97 @@ function Building({ x, z, width, depth, height, color, seed }: {
   x: number; z: number; width: number; depth: number; height: number; color: string; seed: number;
 }) {
   const windows = useMemo(() => {
-    const result: { x: number; y: number; z: number; w: number; h: number }[] = [];
+    const result: { x: number; y: number; z: number; w: number; h: number; rotationY: number }[] = [];
     const columns = Math.max(2, Math.floor(width / 1.8));
-    const rows = Math.max(2, Math.floor(height / 2.4));
+    const sideColumns = Math.max(2, Math.floor(depth / 1.8));
+    const rows = Math.max(2, Math.floor((height - 2.2) / 2.35));
     for (let row = 0; row < rows; row++) {
+      const y = 1.55 + row * 2.15;
       for (let col = 0; col < columns; col++) {
-        result.push({
-          x: -width / 2 + (col + 0.5) * width / columns,
-          y: 1.3 + row * 2.15,
-          z: depth / 2 + 0.012,
-          w: Math.min(0.82, width / columns * 0.48),
-          h: 1.1
-        });
+        const offset = -width / 2 + (col + 0.5) * width / columns;
+        const size = Math.min(0.94, width / columns * 0.54);
+        result.push(
+          { x: offset, y, z: depth / 2 + 0.026, w: size, h: 1.12, rotationY: 0 },
+          { x: offset, y, z: -depth / 2 - 0.026, w: size, h: 1.12, rotationY: Math.PI }
+        );
+      }
+      for (let col = 0; col < sideColumns; col++) {
+        const offset = -depth / 2 + (col + 0.5) * depth / sideColumns;
+        const size = Math.min(0.92, depth / sideColumns * 0.52);
+        result.push(
+          { x: width / 2 + 0.026, y, z: offset, w: size, h: 1.12, rotationY: Math.PI / 2 },
+          { x: -width / 2 - 0.026, y, z: offset, w: size, h: 1.12, rotationY: -Math.PI / 2 }
+        );
       }
     }
     return result;
   }, [width, depth, height]);
+  const windowMesh = useRef<THREE.InstancedMesh>(null);
 
+  useEffect(() => {
+    const mesh = windowMesh.current;
+    if (!mesh) return;
+    const transform = new THREE.Object3D();
+    windows.forEach((window, index) => {
+      transform.position.set(window.x, window.y, window.z);
+      transform.rotation.set(0, window.rotationY, 0);
+      transform.scale.set(window.w, window.h, 1);
+      transform.updateMatrix();
+      mesh.setMatrixAt(index, transform.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [windows]);
+
+  const trimColor = seed % 2 === 0 ? "#e0d0b8" : "#687981";
   return (
     <group position={[x, 0, z]}>
       <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[width, height, depth]} />
-        <meshStandardMaterial color={color} roughness={0.88} />
+        <meshStandardMaterial color={color} roughness={0.86} />
       </mesh>
       <mesh position={[0, height + 0.12, 0]} castShadow>
-        <boxGeometry args={[width + 0.24, 0.24, depth + 0.24]} />
+        <boxGeometry args={[width + 0.42, 0.24, depth + 0.42]} />
         <meshStandardMaterial color="#353b42" roughness={0.9} />
       </mesh>
-      {windows.map((window, index) => (
-        <mesh key={index} position={[window.x, window.y, window.z]}>
-          <boxGeometry args={[window.w, window.h, 0.035]} />
-          <meshStandardMaterial
-            color={seed % 3 === 0 ? "#a8c6d3" : "#7899a8"}
-            metalness={0.22}
-            roughness={0.28}
-            emissive="#253d49"
-            emissiveIntensity={0.12}
-          />
-        </mesh>
-      ))}
-      <mesh position={[0, 1.1, depth / 2 + 0.025]}>
-        <boxGeometry args={[Math.min(1.5, width * 0.22), 2.05, 0.06]} />
+      <mesh position={[0, 0.42, depth / 2 + 0.035]}>
+        <boxGeometry args={[width + 0.12, 0.22, 0.08]} />
+        <meshStandardMaterial color={trimColor} roughness={0.92} />
+      </mesh>
+      <instancedMesh ref={windowMesh} args={[undefined, undefined, windows.length]}>
+        <boxGeometry args={[1, 1, 0.035]} />
+        <meshStandardMaterial
+          color={seed % 3 === 0 ? "#a8c6d3" : "#7899a8"}
+          metalness={0.22}
+          roughness={0.28}
+          emissive="#253d49"
+          emissiveIntensity={0.12}
+        />
+      </instancedMesh>
+      <mesh position={[0, 1.1, depth / 2 + 0.07]} castShadow>
+        <boxGeometry args={[Math.min(1.5, width * 0.22), 2.05, 0.075]} />
         <meshStandardMaterial color="#303a40" roughness={0.45} />
       </mesh>
-      <mesh position={[0, height * 0.42, -depth / 2 - 0.018]}>
+      <mesh position={[0, height * 0.42, -depth / 2 - 0.035]}>
         <boxGeometry args={[width * 0.72, Math.max(1, height * 0.55), 0.04]} />
         <meshStandardMaterial color="#82949a" roughness={0.7} />
       </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * (width / 2 - 0.14), height / 2, depth / 2 + 0.045]}>
+          <boxGeometry args={[0.18, height - 0.6, 0.075]} />
+          <meshStandardMaterial color={trimColor} roughness={0.9} />
+        </mesh>
+      ))}
+      <group position={[0, height + 0.32, 0]}>
+        <mesh position={[0, 0.22, 0]}>
+          <boxGeometry args={[width * 0.34, 0.44, depth * 0.28]} />
+          <meshStandardMaterial color="#68757a" roughness={0.92} />
+        </mesh>
+        <mesh position={[0, 0.48, 0]}>
+          <boxGeometry args={[width * 0.22, 0.08, depth * 0.2]} />
+          <meshStandardMaterial color="#8d999b" roughness={0.9} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -88,21 +132,37 @@ function Building({ x, z, width, depth, height, color, seed }: {
 function Tree({ x, z, scale = 1 }: { x: number; z: number; scale?: number }) {
   return (
     <group position={[x, 0, z]} scale={scale}>
-      <mesh position={[0, 1.2, 0]} castShadow>
-        <cylinderGeometry args={[0.2, 0.34, 2.4, 8]} />
+      <mesh position={[0, 1.24, 0]} castShadow>
+        <cylinderGeometry args={[0.2, 0.34, 2.48, 8]} />
         <meshStandardMaterial color="#65503b" roughness={1} />
       </mesh>
-      <mesh position={[0, 3.0, 0]} castShadow>
-        <icosahedronGeometry args={[1.45, 1]} />
-        <meshStandardMaterial color="#356c4b" roughness={0.92} />
+      <mesh position={[0.03, 2.05, 0.04]} rotation={[0, 0, -0.48]} castShadow>
+        <cylinderGeometry args={[0.09, 0.15, 1.48, 7]} />
+        <meshStandardMaterial color="#70553b" roughness={1} />
       </mesh>
-      <mesh position={[0.62, 2.7, 0.1]} castShadow>
-        <icosahedronGeometry args={[0.86, 1]} />
-        <meshStandardMaterial color="#477f54" roughness={0.92} />
+      <mesh position={[-0.06, 2.16, -0.08]} rotation={[0.32, 0, 0.5]} castShadow>
+        <cylinderGeometry args={[0.08, 0.14, 1.35, 7]} />
+        <meshStandardMaterial color="#70553b" roughness={1} />
       </mesh>
-      <mesh position={[-0.58, 2.82, -0.12]} castShadow>
+      <mesh position={[0, 3.05, 0]} castShadow>
+        <icosahedronGeometry args={[1.35, 1]} />
+        <meshStandardMaterial color="#356c4b" roughness={0.94} />
+      </mesh>
+      <mesh position={[0.62, 2.85, 0.16]} castShadow>
         <icosahedronGeometry args={[0.92, 1]} />
-        <meshStandardMaterial color="#2e6244" roughness={0.92} />
+        <meshStandardMaterial color="#477f54" roughness={0.94} />
+      </mesh>
+      <mesh position={[-0.62, 2.91, -0.18]} castShadow>
+        <icosahedronGeometry args={[0.96, 1]} />
+        <meshStandardMaterial color="#2e6244" roughness={0.94} />
+      </mesh>
+      <mesh position={[0.12, 3.72, -0.22]} castShadow>
+        <icosahedronGeometry args={[0.78, 1]} />
+        <meshStandardMaterial color="#4b8659" roughness={0.94} />
+      </mesh>
+      <mesh position={[-0.18, 2.66, 0.72]} castShadow>
+        <icosahedronGeometry args={[0.72, 1]} />
+        <meshStandardMaterial color="#3a754d" roughness={0.94} />
       </mesh>
     </group>
   );
@@ -175,6 +235,39 @@ function CityWorld() {
         </mesh>
       ))}
 
+      {[-7.35, 7.35].map((x) => (
+        <mesh key={x} position={[x, 0.08, 0]}>
+          <boxGeometry args={[0.34, 0.16, 230]} />
+          <meshStandardMaterial color="#b1aa98" roughness={0.98} />
+        </mesh>
+      ))}
+      {[-52, 0, 52].map((z) => (
+        <group key={`crossing-${z}`} position={[0, 0.035, z - 2.1]}>
+          {Array.from({ length: 6 }, (_, index) => (
+            <mesh key={index} position={[0, 0, index * 0.78]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[12.2, 0.48]} />
+              <meshBasicMaterial color="#e8e4d6" />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {Array.from({ length: 8 }, (_, index) => (
+        <group key={`lamp-${index}`} position={[index % 2 === 0 ? -8.4 : 8.4, 0, -84 + Math.floor(index / 2) * 42]}>
+          <mesh position={[0, 2.5, 0]} castShadow>
+            <cylinderGeometry args={[0.07, 0.11, 5, 8]} />
+            <meshStandardMaterial color="#454d50" metalness={0.55} roughness={0.5} />
+          </mesh>
+          <mesh position={[0.42, 4.85, 0]} rotation={[0, 0, -0.2]}>
+            <boxGeometry args={[0.95, 0.075, 0.075]} />
+            <meshStandardMaterial color="#454d50" metalness={0.5} roughness={0.5} />
+          </mesh>
+          <mesh position={[0.84, 4.77, 0]}>
+            <boxGeometry args={[0.35, 0.14, 0.28]} />
+            <meshStandardMaterial color="#d6c39b" emissive="#f4d9a7" emissiveIntensity={0.24} roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+
       {buildings.map((building) => <Building key={building.seed} {...building} />)}
       {trees.map((tree, index) => <Tree key={index} {...tree} />)}
 
@@ -213,14 +306,6 @@ function CityWorld() {
       </mesh>
       <pointLight position={[50, 3, 76]} color="#f2c87b" intensity={3} distance={18} />
 
-      <mesh position={[0, 0.08, 0]}>
-        <boxGeometry args={[0.16, 0.03, 230]} />
-        <meshBasicMaterial color="#e4d9b8" />
-      </mesh>
-      <mesh position={[0, 0.1, 80]}>
-        <sphereGeometry args={[0.001]} />
-        <meshBasicMaterial />
-      </mesh>
     </group>
   );
 }

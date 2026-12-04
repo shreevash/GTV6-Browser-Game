@@ -49,6 +49,7 @@ Status labels: Planned, In progress, Implemented, Automated checks passed, Devic
 - [ ] Map, objective tracking and save/load
 
 ## M6 — Content, performance and release
+- [x] Reduce city facade draw calls with instanced window geometry and add road/crosswalk/tree detail
 - [ ] Licensed, optimised character/vehicle/environment GLB assets
 - [x] Initial vendor bundle split to reduce single oversized engine chunk
 - [x] Lazy-load the 3D game after the lightweight boot screen
