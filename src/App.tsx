@@ -14,6 +14,7 @@ import { resolveWorldCollision } from "./game/world";
 import { canEnterVehicle, createPlayerState, getSafeVehicleExitPosition, isNearVehicle, stepPlayer, type PlayerState } from "./game/player";
 import { completeMission, loadGameSave, writeGameSave } from "./game/save";
 import { createTrafficFleet, stepTraffic, type TrafficActor } from "./game/traffic";
+import { createGraphicsPreset, loadGraphicsSettings, saveGraphicsSettings, type GraphicsSettings } from "./game/graphics";
 
 type InputKey = "throttle" | "brake" | "reverse" | "steerLeft" | "steerRight" | "handbrake" | "sprint";
 type GameMode = "driving" | "onFoot";
@@ -595,6 +596,8 @@ export default function App() {
   const missionComplete = saveData.completedMissions.includes("first-drive");
   const [paused, setPaused] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [showGraphics, setShowGraphics] = useState(false);
+  const [graphics, setGraphics] = useState<GraphicsSettings>(() => loadGraphicsSettings());
   const [gameMode, setGameMode] = useState<GameMode>("driving");
   const [nearVehicle, setNearVehicle] = useState(false);
   const interactionRef = useRef(false);
@@ -605,6 +608,7 @@ export default function App() {
   }, []);
 
   useEffect(() => { writeGameSave(saveData); }, [saveData]);
+  useEffect(() => { saveGraphicsSettings(graphics); }, [graphics]);
 
   useEffect(() => {
     const keyMap: Record<string, InputKey | undefined> = {
@@ -671,10 +675,10 @@ export default function App() {
   return (
     <main className="game-shell">
       <Canvas
-        shadows
-        dpr={[1, 1.5]}
+        shadows={graphics.shadows}
+        dpr={graphics.pixelRatio}
         camera={{ position: [0, 7, -10], fov: 58, near: 0.1, far: 420 }}
-        gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+        gl={{ antialias: graphics.antialias, powerPreference: "high-performance", alpha: false }}
         onCreated={({ gl }) => {
           gl.outputColorSpace = THREE.SRGBColorSpace;
           gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -687,9 +691,9 @@ export default function App() {
         <directionalLight
           position={[-35, 65, -25]}
           intensity={2.15}
-          castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
+          castShadow={graphics.shadows}
+          shadow-mapSize-width={graphics.shadowResolution}
+          shadow-mapSize-height={graphics.shadowResolution}
           shadow-camera-left={-100}
           shadow-camera-right={100}
           shadow-camera-top={100}
@@ -708,6 +712,7 @@ export default function App() {
         </div>
         <div className="district-pill"><span className="live-dot" /> {gameMode === "driving" ? "MERIDIAN CORE" : "ON FOOT · MERIDIAN CORE"}</div>
         <div className="wallet-pill"><span>¢</span> {saveData.credits.toLocaleString("en-US")}</div>
+        <button className="icon-button settings-icon" onClick={() => setShowGraphics(true)} aria-label="Graphics settings">⚙</button>
         <button className="icon-button" onClick={() => setPaused((value) => !value)} aria-label="Pause game">Ⅱ</button>
       </header>
 
@@ -765,6 +770,46 @@ export default function App() {
         <div className="help-panel">
           <button className="panel-close" onClick={() => setShowHelp(false)}>×</button>
           {gameMode === "driving" ? <><strong>Driving controls</strong><p>W / ↑ accelerate · S / ↓ brake · R reverse · A/D or ←/→ steer · Space handbrake.</p><p>Stop the car, then press E or EXIT VEHICLE to explore on foot.</p></> : <><strong>On-foot controls</strong><p>WASD move · Shift run · Space jump · drag the right side to look around.</p><p>Walk close to your parked car and press E to get back in.</p></>}
+        </div>
+      )}
+
+      {showGraphics && (
+        <div className="settings-overlay" role="dialog" aria-modal="true" aria-labelledby="graphics-title">
+          <div className="settings-card">
+            <button className="panel-close" onClick={() => setShowGraphics(false)} aria-label="Close graphics settings">×</button>
+            <span className="eyebrow">AURELIA BAY</span>
+            <h2 id="graphics-title">GRAPHICS SETTINGS</h2>
+            <p className="settings-description">Choose a preset or tune rendering for your device.</p>
+            <div className="graphics-presets">
+              <button className={graphics.preset === "phone" ? "preset-button selected" : "preset-button"}
+                onClick={() => setGraphics(createGraphicsPreset("phone"))}>
+                <strong>PHONE</strong><small>Performance first</small>
+              </button>
+              <button className={graphics.preset === "pc" ? "preset-button selected" : "preset-button"}
+                onClick={() => setGraphics(createGraphicsPreset("pc"))}>
+                <strong>PC</strong><small>Higher visual quality</small>
+              </button>
+            </div>
+            <div className="settings-manual-label">
+              <strong>MANUAL</strong><span>{graphics.preset === "custom" ? "Custom profile" : "Adjusting creates a custom profile"}</span>
+            </div>
+            <label className="setting-row">
+              <span><strong>Render resolution</strong><small>{Math.round(graphics.pixelRatio * 100)}% scale</small></span>
+              <input type="range" min="0.65" max="1.5" step="0.05" value={graphics.pixelRatio}
+                onChange={(event) => setGraphics((current) => ({ ...current, preset: "custom", pixelRatio: Number(event.target.value) }))} />
+            </label>
+            <label className="setting-toggle">
+              <span><strong>Dynamic shadows</strong><small>Higher GPU cost</small></span>
+              <input type="checkbox" checked={graphics.shadows}
+                onChange={(event) => setGraphics((current) => ({ ...current, preset: "custom", shadows: event.target.checked }))} />
+            </label>
+            <label className="setting-toggle">
+              <span><strong>Anti-aliasing</strong><small>Smoother edges, extra GPU work</small></span>
+              <input type="checkbox" checked={graphics.antialias}
+                onChange={(event) => setGraphics((current) => ({ ...current, preset: "custom", antialias: event.target.checked }))} />
+            </label>
+            <button className="resume-button settings-done" onClick={() => setShowGraphics(false)}>APPLY & CLOSE</button>
+          </div>
         </div>
       )}
 
