@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDriveState } from "./drive";
-import { createTrafficFleet, resolveTrafficVehicleContact, stepTraffic } from "./traffic";
+import { createTrafficFleet, getTrafficSignalPhase, resolveTrafficVehicleContact, stepTraffic } from "./traffic";
 
 describe("ambient traffic", () => {
   it("creates traffic in both directions of the boulevard", () => {
@@ -33,6 +33,35 @@ describe("ambient traffic", () => {
     const result = resolveTrafficVehicleContact(actor, [vehicle]);
     expect(result.collided).toBe(false);
     expect(result.state.speed).toBe(12);
+  });
+  it("alternates signal phases for opposing directions", () => {
+    expect(getTrafficSignalPhase(0, 1)).toBe("green");
+    expect(getTrafficSignalPhase(8, 1)).toBe("amber");
+    expect(getTrafficSignalPhase(10, 1)).toBe("red");
+    expect(getTrafficSignalPhase(0, -1)).toBe("red");
+    expect(getTrafficSignalPhase(10, -1)).toBe("green");
+  });
+  it("stops a northbound car before a red intersection", () => {
+    let car = { ...createTrafficFleet()[0], x: -3.1, z: 42, speed: 10 };
+    for (let frame = 0; frame < 100; frame++) {
+      [car] = stepTraffic([car], 0.05, { x: 80, z: 0, onFoot: false }, 10);
+    }
+    expect(car.z).toBeLessThanOrEqual(48.1);
+    expect(car.speed).toBeLessThan(0.5);
+  });
+  it("allows a car through on its green phase", () => {
+    const car = { ...createTrafficFleet()[0], x: -3.1, z: 42, speed: 10 };
+    const [next] = stepTraffic([car], 0.05, { x: 80, z: 0, onFoot: false }, 0);
+    expect(next.z).toBeGreaterThan(car.z);
+    expect(next.speed).toBe(car.speed);
+  });
+  it("stops southbound traffic for its red phase too", () => {
+    let car = { ...createTrafficFleet()[2], x: 3.1, z: 60, speed: 10 };
+    for (let frame = 0; frame < 100; frame++) {
+      [car] = stepTraffic([car], 0.05, { x: 80, z: 0, onFoot: false }, 0);
+    }
+    expect(car.z).toBeGreaterThanOrEqual(56 - 0.1);
+    expect(car.speed).toBeLessThan(0.5);
   });
   it("wraps traffic at the end of the active boulevard", () => {
     const car = { ...createTrafficFleet()[0], z: 111.9 };
