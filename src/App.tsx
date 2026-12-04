@@ -840,7 +840,7 @@ function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
 function LookPad({ onLook }: { onLook: (deltaX: number, deltaY: number) => void }) {
   const lastPoint = useRef<{ x: number; y: number } | null>(null);
   return (
-    <div className="look-pad" aria-label="Drag to look around"
+    <div className="look-pad" aria-label="Drag horizontally and vertically to look around"
       onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); lastPoint.current = { x: event.clientX, y: event.clientY }; }}
       onPointerMove={(event) => {
         if (lastPoint.current === null) return;
@@ -850,8 +850,8 @@ function LookPad({ onLook }: { onLook: (deltaX: number, deltaY: number) => void 
         onLook(deltaX, deltaY);
       }}
       onPointerUp={() => { lastPoint.current = null; }}
-      onPointerCancel={() => { lastX.current = null; }}
-      onLostPointerCapture={() => { lastX.current = null; }}>
+      onPointerCancel={() => { lastPoint.current = null; }}
+      onLostPointerCapture={() => { lastPoint.current = null; }}>
       <span>DRAG TO LOOK</span>
     </div>
   );
