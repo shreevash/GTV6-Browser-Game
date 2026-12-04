@@ -279,6 +279,18 @@ function CityWorld({ missionTarget }: { missionTarget: MissionDefinition | null 
           ))}
         </group>
       ))}
+      {[-52, 0, 52].map((z) => (
+        <group key={`stop-bars-${z}`}>
+          <mesh position={[-3.1, 0.038, z - 4.25]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[2.65, 0.24]} />
+            <meshBasicMaterial color="#f1eee4" />
+          </mesh>
+          <mesh position={[3.1, 0.038, z + 4.25]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[2.65, 0.24]} />
+            <meshBasicMaterial color="#f1eee4" />
+          </mesh>
+        </group>
+      ))}
       {Array.from({ length: 8 }, (_, index) => (
         <group key={`lamp-${index}`} position={[index % 2 === 0 ? -8.4 : 8.4, 0, -84 + Math.floor(index / 2) * 42]}>
           <mesh position={[0, 2.5, 0]} castShadow>
